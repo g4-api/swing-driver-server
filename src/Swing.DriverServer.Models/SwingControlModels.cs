@@ -82,6 +82,14 @@ public class SwingPointModel
 {
     #region *** Properties   ***
     /// <summary>
+    /// Gets or sets the handle of the window in front at this place, or null to prefer the current window.
+    /// </summary>
+    /// <remarks>
+    /// Java does not tell which of two overlapping windows is in front. A client that knows it names the window here.
+    /// </remarks>
+    public string Window { get; set; }
+
+    /// <summary>
     /// Gets or sets the horizontal position in the coordinates that element rectangles use.
     /// </summary>
     public int X { get; set; }

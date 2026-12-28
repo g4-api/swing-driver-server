@@ -25,11 +25,18 @@ The runtime holds only the modules `java.base`, `jdk.attach` and `jdk.internal.j
 [jdk]: https://github.com/openjdk/jdk
 [jemmy]: https://github.com/openjdk/jemmy-v2/tree/620836372c637f5eb36b1a5333df92eb698ed191
 
-## IBM Plex Sans
+## IBM Plex
 
-The simulator contains the fonts IBM Plex Sans Regular and SemiBold, without a change. The agent and the driver do not
-use them.
+The simulator contains the fonts IBM Plex Sans Regular and SemiBold. The inspector contains IBM Plex Sans and IBM Plex
+Mono. The fonts are not changed, and the agent and the driver do not use them.
 
 1. Copyright: IBM Corp., with the reserved font name "Plex".
 2. Licence: SIL Open Font License 1.1. The text is in `java/simulator/src/g4/swing/simulator/fonts/OFL.txt` and inside
-   the jar of the simulator.
+   the jar of the simulator, and in `Fonts/OFL.txt` beside the inspector.
+
+## Chakra Petch
+
+The inspector contains the fonts Chakra Petch Medium, SemiBold and Bold, without a change.
+
+1. Copyright: The Chakra Petch Project Authors.
+2. Licence: SIL Open Font License 1.1. The text is in `Fonts/ChakraPetch-OFL.txt` beside the inspector.

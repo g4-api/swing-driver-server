@@ -53,7 +53,8 @@ elements anyway, so a normal locator finds them, and the normal routes click and
    `timeout` in milliseconds.
 2. Only listed properties and methods can be used. Others return `unsupported operation`. The list is in
    `java/engine/src/g4/swing/engine/Members.java`.
-3. A native Windows file dialog is not a `JFileChooser`, and the driver cannot use it.
+3. `/swing/element/at` looks in the current window. Add `"window"` with a window handle to look in another one.
+4. A native Windows file dialog is not a `JFileChooser`, and the driver cannot use it.
 
 ## Keys, mouse and wheel
 

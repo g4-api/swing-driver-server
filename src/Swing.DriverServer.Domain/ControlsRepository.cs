@@ -126,10 +126,20 @@ public class ControlsRepository(SessionsRepository sessions, WindowsRepository w
     )
     {
         // Prefer the current window, because Java does not tell which of two windows is in front.
-        var window = await windows.GetWindowAsync(session, cancellationToken).ConfigureAwait(false);
+        var window = model.Window;
+
+        if (string.IsNullOrEmpty(window))
+        {
+            var current = await windows.GetWindowAsync(
+                session,
+                cancellationToken
+            ).ConfigureAwait(false);
+            window = current.Reference;
+        }
+
         var parameters = new Dictionary<string, object>
         {
-            ["ref"] = window.Reference,
+            ["ref"] = window,
             ["x"] = model.X,
             ["y"] = model.Y
         };

@@ -1,6 +1,7 @@
 <Solution>
   <Project Path="Swing.DriverServer.Agents/Swing.DriverServer.Agents.csproj" />
   <Project Path="Swing.DriverServer.Domain/Swing.DriverServer.Domain.csproj" />
+  <Project Path="Swing.DriverServer.Inspector/Swing.DriverServer.Inspector.csproj" />
   <Project Path="Swing.DriverServer.Models/Swing.DriverServer.Models.csproj" />
   <Project Path="Swing.DriverServer/Swing.DriverServer.csproj" />
   <Project Path="Swing.DriverServer.UnitTests/Swing.DriverServer.UnitTests.csproj" />
