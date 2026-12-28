@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-    Builds the Java parts of the Swing driver: the agent, Jemmy, the attach helper and the test application.
+    Builds the Java parts of the Swing driver: the agent, Jemmy, the attach helper, the simulator and the test
+    application.
 
 .DESCRIPTION
     Compiles the sources below java for Java 8 and writes the result to artifacts\agent. Jemmy is fetched from the
@@ -61,6 +62,7 @@ $buildPath = Join-Path -Path $sourceRootPath -ChildPath 'build'
 $artifactsPath = Join-Path -Path $rootPath -ChildPath 'artifacts'
 $agentPath = Join-Path -Path $artifactsPath -ChildPath 'agent'
 $fixturePath = Join-Path -Path $artifactsPath -ChildPath 'fixture'
+$simulatorPath = Join-Path -Path $artifactsPath -ChildPath 'simulator'
 $jemmyPath = Join-Path -Path $buildPath -ChildPath 'jemmy-source'
 
 function Invoke-NativeTool {
@@ -281,7 +283,7 @@ if (-not (Test-Path -LiteralPath $compilerPath -PathType Leaf)) {
 }
 $archiverPath = Join-Path -Path $JdkPath -ChildPath 'bin\jar.exe'
 
-New-Item -ItemType Directory -Path $buildPath, $agentPath, $fixturePath -Force | Out-Null
+New-Item -ItemType Directory -Path $buildPath, $agentPath, $fixturePath, $simulatorPath -Force | Out-Null
 Save-JemmySource -Path $jemmyPath -Commit $jemmyCommit
 
 # Ship the licence and the origin of Jemmy both inside its jar and next to it.
@@ -350,6 +352,15 @@ $fixtureParameters = @{
     Manifest = @('Main-Class: g4.swing.fixture.Main')
 }
 New-JavaArchive @fixtureParameters
+
+$simulatorParameters = @{
+    Name = 'simulator'
+    SourcePath = Join-Path -Path $sourceRootPath -ChildPath 'simulator\src'
+    ArchivePath = Join-Path -Path $simulatorPath -ChildPath 'swing-simulator.jar'
+    CompilerArgument = $strictArguments
+    Manifest = @('Main-Class: g4.swing.simulator.Simulator')
+}
+New-JavaArchive @simulatorParameters
 
 # Only two modules are needed to attach, which keeps the runtime small.
 $runtimePath = Join-Path -Path $agentPath -ChildPath 'attach-x64'

@@ -272,7 +272,7 @@ public class ElementsController(ElementsRepository elements) : ControllerBase
         public const string GetEnabled = "Tells whether a control accepts input.";
         public const string GetName = "Reads the Swing class of a control.";
         public const string GetRectangle = "Reads the place and size of a control.";
-        public const string GetSelected = "Tells whether a button, a check box or a radio button is selected.";
+        public const string GetSelected = "Tells whether a button or an item is selected.";
         public const string GetText = "Reads the text of a control. A password is never returned.";
         public const string InvokeClick = "Clicks a control. Returns also when the click opened a dialog.";
         public const string NewScreenshot = "Takes a PNG image of a control, also when other windows cover it.";

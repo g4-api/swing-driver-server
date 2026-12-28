@@ -1,0 +1,28 @@
+package g4.swing.engine;
+
+import java.util.concurrent.Callable;
+
+/**
+ * Waits on the thread of the channel for something the application loads late.
+ */
+final class Wait {
+    private static final long INTERVAL = 50;
+
+    private Wait() {
+    }
+
+    /** Asks until there is a result, at least once, and returns null when the time is over. */
+    static <T> T until(Callable<T> question, long wait) throws Exception {
+        long end = System.nanoTime() + wait * 1000000;
+
+        while (true) {
+            T result = question.call();
+
+            if (result != null || System.nanoTime() >= end) {
+                return result;
+            }
+
+            Thread.sleep(INTERVAL);
+        }
+    }
+}

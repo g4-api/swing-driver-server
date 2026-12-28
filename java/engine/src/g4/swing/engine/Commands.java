@@ -1,6 +1,10 @@
 package g4.swing.engine;
 
+import java.awt.Component;
+import java.awt.Point;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -12,10 +16,16 @@ final class Commands {
 
     private final ComponentRegistry registry;
     private final ComponentActions actions;
+    private final InputActions input;
+    private final ItemActions items;
+    private final MenuActions menus;
 
     Commands(ComponentRegistry registry) {
         this.registry = registry;
         actions = new ComponentActions(registry);
+        input = new InputActions(registry);
+        items = new ItemActions(registry);
+        menus = new MenuActions(registry);
     }
 
     Object invoke(Map<String, Object> request) throws Exception {
@@ -56,11 +66,124 @@ final class Commands {
             case "maximize":
                 actions.maximize(getText(parameters, "ref", true), timeout);
                 return null;
+            case "close":
+                actions.close(getText(parameters, "ref", true), timeout);
+                return null;
+            case "restore":
+                actions.restore(getText(parameters, "ref", true), timeout);
+                return null;
+            case "at":
+                return EventThread.call(() -> reader.readElementAt(
+                    new Point(getNumber(parameters, "x"), getNumber(parameters, "y")),
+                    getText(parameters, "ref", false)), timeout);
+            case "cell":
+                return findCell(parameters, timeout);
+            case "item":
+                Object key = parameters.get("text") == null ? parameters.get("index") : parameters.get("text");
+                if (key == null) {
+                    throw new EngineException(EngineException.INVALID, "The text or the index is missing.");
+                }
+                return items.findItem(getText(parameters, "ref", true), key, timeout);
+            case "node":
+                return items.findNode(getText(parameters, "ref", true), getTexts(parameters, "path"),
+                    getNumber(parameters, "wait"), timeout);
+            case "expand":
+                items.setExpanded(getText(parameters, "ref", true), true, getNumber(parameters, "wait"), timeout);
+                return null;
+            case "collapse":
+                items.setExpanded(getText(parameters, "ref", true), false, 0, timeout);
+                return null;
+            case "files":
+                items.chooseFiles(getText(parameters, "ref", true), getTexts(parameters, "paths"), timeout);
+                return null;
+            case "contextMenu":
+                menus.chooseContext(getText(parameters, "ref", true), getTexts(parameters, "path"), input,
+                    getNumber(parameters, "wait"), timeout);
+                return null;
+            case "menu":
+                menus.choose(getText(parameters, "ref", true), getTexts(parameters, "path"),
+                    getNumber(parameters, "wait"), timeout);
+                return null;
+            case "call":
+                return invokeMember(getText(parameters, "ref", true), component -> Members.call(component,
+                    getText(parameters, "member", true), getList(parameters, "arguments")), timeout);
+            case "get":
+                return invokeMember(getText(parameters, "ref", true),
+                    component -> Members.get(component, getText(parameters, "member", true)), timeout);
+            case "set":
+                return invokeMember(getText(parameters, "ref", true), component -> {
+                    Members.set(component, getText(parameters, "member", true), parameters.get("value"));
+                    return null;
+                }, timeout);
+            case "actions":
+                input.perform(getList(parameters, "steps"), getText(parameters, "ref", true),
+                    Boolean.TRUE.equals(parameters.get("real")), timeout);
+                return null;
+            case "release":
+                input.release(Boolean.TRUE.equals(parameters.get("real")), timeout);
+                return null;
             case "capture":
                 return actions.capture(getText(parameters, "ref", true), timeout);
             default:
                 throw new EngineException(EngineException.UNKNOWN_METHOD, "The agent has no method '" + method + "'.");
         }
+    }
+
+    private Object findCell(Map<String, Object> parameters, long timeout) throws Exception {
+        Long row = parameters.get("row") == null ? null : Long.valueOf(getNumber(parameters, "row"));
+        Map<String, Object> where = parameters.get("where") == null
+            ? new LinkedHashMap<>()
+            : Json.asObject(parameters.get("where"));
+
+        // Without this check an empty condition would match the first row.
+        if (row == null && where.isEmpty()) {
+            throw new EngineException(EngineException.INVALID, "The row or a condition is missing.");
+        }
+
+        return items.findCell(getText(parameters, "ref", true), row, where, parameters.get("column"), timeout);
+    }
+
+    private Object invokeMember(String reference, MemberCall call, long timeout) throws Exception {
+        Component component = registry.resolve(reference);
+
+        // The members belong to the control. An item has no members of its own.
+        if (reference.indexOf(Items.SEPARATOR) >= 0) {
+            throw new EngineException(EngineException.UNSUPPORTED, "An item has no members. Use its control.");
+        }
+
+        return EventThread.call(() -> call.run(component), timeout);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Object> getList(Map<String, Object> parameters, String name) {
+        Object value = parameters.get(name);
+
+        if (value != null && !(value instanceof List)) {
+            throw new EngineException(EngineException.INVALID, "The parameter '" + name + "' must be a list.");
+        }
+
+        return value == null ? new ArrayList<>() : (List<Object>) value;
+    }
+
+    private static List<String> getTexts(Map<String, Object> parameters, String name) {
+        List<String> texts = new ArrayList<>();
+        getList(parameters, name).forEach(i -> texts.add(String.valueOf(i)));
+
+        return texts;
+    }
+
+    private static int getNumber(Map<String, Object> parameters, String name) {
+        Object value = parameters.get(name);
+
+        if (!(value instanceof Long)) {
+            throw new EngineException(EngineException.INVALID, "The parameter '" + name + "' must be a whole number.");
+        }
+
+        return Math.toIntExact((Long) value);
+    }
+
+    private interface MemberCall {
+        Object run(Component component) throws Exception;
     }
 
     private static String getText(Map<String, Object> parameters, String name, boolean isRequired) {

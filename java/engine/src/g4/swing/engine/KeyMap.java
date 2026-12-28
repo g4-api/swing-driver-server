@@ -73,6 +73,18 @@ final class KeyMap {
         }
     }
 
+    /** The code of a modifier key. */
+    static int getModifierCode(char key) {
+        switch (getModifier(key)) {
+            case InputEvent.SHIFT_DOWN_MASK:
+                return KeyEvent.VK_SHIFT;
+            case InputEvent.CTRL_DOWN_MASK:
+                return KeyEvent.VK_CONTROL;
+            default:
+                return KeyEvent.VK_ALT;
+        }
+    }
+
     /** The character a special key types, or {@code CHAR_UNDEFINED} when it types none. */
     static char getCharacter(int code) {
         switch (code) {

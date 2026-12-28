@@ -18,12 +18,16 @@ final class ComponentRegistry {
     private final ReferenceQueue<Component> collected = new ReferenceQueue<>();
     private long next = 1;
 
-    /** Returns the control, or fails when it is gone or no longer on the screen. */
+    /**
+     * Returns the control, or fails when it is gone or no longer on the screen. A reference to an item gives the
+     * control that paints it.
+     */
     synchronized Component resolve(String reference) {
-        Key key = byReference.get(reference);
+        int end = reference.indexOf(Items.SEPARATOR);
+        Key key = byReference.get(end < 0 ? reference : reference.substring(0, end));
         Component component = key == null ? null : key.get();
 
-        if (component == null || !component.isShowing()) {
+        if (component == null || !ComponentTree.isPresent(component)) {
             throw new EngineException(EngineException.STALE,
                 "The control '" + reference + "' is no longer on the screen.");
         }

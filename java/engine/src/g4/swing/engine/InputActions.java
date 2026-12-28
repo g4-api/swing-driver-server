@@ -1,0 +1,404 @@
+package g4.swing.engine;
+
+import java.awt.AWTException;
+import java.awt.Component;
+import java.awt.GraphicsEnvironment;
+import java.awt.Point;
+import java.awt.Robot;
+import java.awt.Toolkit;
+import java.awt.Window;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseWheelEvent;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import javax.swing.SwingUtilities;
+
+/**
+ * Plays the key, pointer and wheel steps of the actions route. The driver checked every step before, so a request
+ * with an unsupported step never gets here.
+ *
+ * <p>The steps become events in the queue of the application. Only when the session asks for it they move the real
+ * mouse and press the real keys. The state stays between two requests until the driver releases it.</p>
+ */
+final class InputActions {
+    /** Two clicks within this time are a double click. */
+    private static final long MULTI_CLICK_TIME = 500;
+
+    /** The distance in pixels that one notch of a wheel stands for. */
+    private static final double WHEEL_NOTCH = 100;
+
+    private static final int WHEEL_LINES = 3;
+
+    private final ComponentRegistry registry;
+    private final Set<Integer> pressedButtons = new LinkedHashSet<>();
+    private final Set<Character> pressedKeys = new LinkedHashSet<>();
+    private Point position = new Point();
+
+    /** The window or AWT control that receives the pointer. A pressed button keeps it until the release. */
+    private Component source;
+    private Window window;
+    private int clickCount;
+    private int clickButton;
+    private long clickTime;
+    private Point clickPosition;
+    private Robot robot;
+
+    InputActions(ComponentRegistry registry) {
+        this.registry = registry;
+    }
+
+    void perform(List<Object> steps, String windowReference, boolean isReal, long timeout) throws Exception {
+        Window current = ComponentTree.getWindow(registry.resolve(windowReference));
+
+        for (Object item : steps) {
+            Map<String, Object> step = Json.asObject(item);
+
+            if (window == null || !window.isShowing()) {
+                window = current;
+                source = current;
+            }
+
+            if (isReal) {
+                playReal(step, current, timeout);
+            } else {
+                play(step, current, timeout);
+                EventThread.waitForEvents(timeout);
+            }
+        }
+    }
+
+    /** Clicks a control or an item with the right button, always through events. */
+    void clickRight(String reference, long timeout) throws Exception {
+        Window target = ComponentTree.getWindow(registry.resolve(reference));
+        Map<String, Object> move = new HashMap<>();
+        move.put("type", "pointerMove");
+        move.put("origin", reference);
+        move.put("x", 0);
+        move.put("y", 0);
+        play(move, target, timeout);
+        pressButton(MouseEvent.BUTTON3, timeout);
+        releaseButton(MouseEvent.BUTTON3);
+        EventThread.waitForEvents(timeout);
+    }
+
+    /** Releases every key and button that is still pressed. */
+    void release(boolean isReal, long timeout) throws Exception {
+        for (Integer button : pressedButtons.toArray(new Integer[0])) {
+            if (isReal) {
+                getRobot().mouseRelease(InputEvent.getMaskForButton(button));
+                pressedButtons.remove(button);
+            } else {
+                releaseButton(button);
+            }
+        }
+
+        for (Character key : pressedKeys.toArray(new Character[0])) {
+            if (isReal) {
+                getRobot().keyRelease(getCode(key));
+                pressedKeys.remove(key);
+            } else {
+                releaseKey(key);
+            }
+        }
+
+        clickCount = 0;
+        EventThread.waitForEvents(timeout);
+    }
+
+    private void play(Map<String, Object> step, Window current, long timeout) throws Exception {
+        String type = (String) step.get("type");
+
+        switch (type) {
+            case "pointerMove":
+                Point from = position;
+                locate(step, current, timeout);
+
+                // A drag starts only after some controls saw the pointer on its way.
+                if (!pressedButtons.isEmpty()) {
+                    postMouse(MouseEvent.MOUSE_DRAGGED,
+                        new Point((from.x + position.x) / 2, (from.y + position.y) / 2), 0, 1);
+                    postMouse(MouseEvent.MOUSE_DRAGGED, position, 0, 1);
+                } else {
+                    postMouse(MouseEvent.MOUSE_MOVED, position, 0, 0);
+                }
+                break;
+            case "pointerDown":
+                pressButton(getNumber(step, "button"), timeout);
+                break;
+            case "pointerUp":
+                releaseButton(getNumber(step, "button"));
+                break;
+            case "scroll":
+                locate(step, current, timeout);
+                scroll(getNumber(step, "deltaX"), InputEvent.SHIFT_DOWN_MASK);
+                scroll(getNumber(step, "deltaY"), 0);
+                break;
+            case "keyDown":
+                pressKey(((String) step.get("key")).charAt(0), timeout);
+                break;
+            case "keyUp":
+                releaseKey(((String) step.get("key")).charAt(0));
+                break;
+            default:
+                throw new EngineException(EngineException.INVALID, "The step '" + type + "' is unknown.");
+        }
+    }
+
+    /** Moves the position, and picks the control below it unless a pressed button holds the pointer. */
+    private void locate(Map<String, Object> step, Window current, long timeout) throws Exception {
+        EventThread.call(() -> {
+            Point offset = new Point(getNumber(step, "x"), getNumber(step, "y"));
+            String origin = (String) step.get("origin");
+            Window target = null;
+
+            if ("pointer".equals(origin)) {
+                position = new Point(position.x + offset.x, position.y + offset.y);
+            } else if ("viewport".equals(origin)) {
+                position = offset;
+            } else {
+                Component component = registry.resolve(origin);
+                Point point = ComponentActions.prepareClick(component, Items.resolve(component, origin));
+                SwingUtilities.convertPointToScreen(point, component);
+                position = new Point(point.x + offset.x, point.y + offset.y);
+                target = ComponentTree.getWindow(component);
+            }
+
+            if (pressedButtons.isEmpty()) {
+                target = target == null ? ComponentTree.getWindowAt(position, current) : target;
+                window = target == null ? current : target;
+                source = getSource(window, position);
+            }
+
+            return null;
+        }, timeout);
+    }
+
+    /** Lightweight controls get their events from the window, which also adds enter, exit and drag. */
+    private static Component getSource(Window window, Point position) {
+        Component component = SwingUtilities.getDeepestComponentAt(
+            window, position.x - window.getX(), position.y - window.getY());
+
+        while (component != null && component.isLightweight()) {
+            component = component.getParent();
+        }
+
+        return component == null ? window : component;
+    }
+
+    private void pressButton(int button, long timeout) throws Exception {
+        EventThread.call(() -> {
+            ComponentTree.assertNotBlocked(window);
+            return null;
+        }, timeout);
+
+        long now = System.currentTimeMillis();
+        boolean isRepeated = button == clickButton && position.equals(clickPosition)
+            && now - clickTime <= MULTI_CLICK_TIME;
+        clickCount = isRepeated ? clickCount + 1 : 1;
+        clickButton = button;
+        clickTime = now;
+        clickPosition = position;
+        pressedButtons.add(button);
+        postMouse(MouseEvent.MOUSE_PRESSED, position, button, clickCount);
+    }
+
+    private void releaseButton(int button) {
+        if (!pressedButtons.remove(button)) {
+            return;
+        }
+
+        postMouse(MouseEvent.MOUSE_RELEASED, position, button, Math.max(clickCount, 1));
+
+        // Moving between press and release makes it a drag and not a click.
+        if (position.equals(clickPosition)) {
+            postMouse(MouseEvent.MOUSE_CLICKED, position, button, Math.max(clickCount, 1));
+        }
+    }
+
+    private void postMouse(int id, Point screen, int button, int clicks) {
+        Point origin = source.isShowing() ? source.getLocationOnScreen() : new Point();
+        boolean isMenuTrigger = button == MouseEvent.BUTTON3 && id == MouseEvent.MOUSE_RELEASED;
+
+        post(new MouseEvent(source, id, System.currentTimeMillis(), getModifiers(), screen.x - origin.x,
+            screen.y - origin.y, clicks, isMenuTrigger, button));
+    }
+
+    private void scroll(int distance, int modifiers) {
+        if (distance == 0) {
+            return;
+        }
+
+        // A short distance is still one notch, because half a notch would do nothing.
+        int notches = (int) (Math.signum(distance) * Math.max(Math.round(Math.abs(distance) / WHEEL_NOTCH), 1));
+        Point origin = source.getLocationOnScreen();
+        post(new MouseWheelEvent(source, MouseEvent.MOUSE_WHEEL, System.currentTimeMillis(),
+            getModifiers() | modifiers, position.x - origin.x, position.y - origin.y, 0, false,
+            MouseWheelEvent.WHEEL_UNIT_SCROLL, WHEEL_LINES, notches));
+    }
+
+    private void pressKey(char key, long timeout) throws Exception {
+        EventThread.call(() -> {
+            ComponentTree.assertNotBlocked(window);
+            return null;
+        }, timeout);
+        pressedKeys.add(key);
+        int modifiers = getModifiers();
+        Window target = window;
+
+        if (KeyMap.getModifier(key) != 0) {
+            EventThread.post(() -> sendModifier(target, KeyEvent.KEY_PRESSED, key, modifiers));
+        } else {
+            EventThread.post(() -> ComponentActions.pressDown(getFocusOwner(target), key, modifiers));
+        }
+    }
+
+    private void releaseKey(char key) {
+        if (!pressedKeys.remove(key)) {
+            return;
+        }
+
+        int modifiers = getModifiers();
+        Window target = window;
+
+        if (KeyMap.getModifier(key) != 0) {
+            EventThread.post(() -> sendModifier(target, KeyEvent.KEY_RELEASED, key, modifiers));
+        } else {
+            EventThread.post(() -> ComponentActions.pressUp(getFocusOwner(target), key, modifiers));
+        }
+    }
+
+    private static void sendModifier(Window window, int id, char key, int modifiers) {
+        Component target = getFocusOwner(window);
+        target.dispatchEvent(new KeyEvent(target, id, System.currentTimeMillis(), modifiers,
+            KeyMap.getModifierCode(key), KeyEvent.CHAR_UNDEFINED));
+    }
+
+    /** The control that has the focus inside the window, also while another application has the keyboard. */
+    private static Component getFocusOwner(Window window) {
+        Component owner = window.getMostRecentFocusOwner();
+
+        return owner == null ? window : owner;
+    }
+
+    private int getModifiers() {
+        int modifiers = 0;
+
+        for (char key : pressedKeys) {
+            modifiers |= KeyMap.getModifier(key);
+        }
+        for (int button : pressedButtons) {
+            modifiers |= InputEvent.getMaskForButton(button);
+        }
+
+        return modifiers;
+    }
+
+    private static void post(InputEvent event) {
+        Toolkit.getDefaultToolkit().getSystemEventQueue().postEvent(event);
+    }
+
+    private void playReal(Map<String, Object> step, Window current, long timeout) throws Exception {
+        String type = (String) step.get("type");
+
+        // The real mouse and keyboard act on whatever is in front, so make sure it is this application.
+        takeFocus(window, timeout);
+
+        Robot device = getRobot();
+        switch (type) {
+            case "pointerMove":
+                locate(step, current, timeout);
+                device.mouseMove(position.x, position.y);
+                break;
+            case "pointerDown":
+                pressedButtons.add(getNumber(step, "button"));
+                device.mousePress(InputEvent.getMaskForButton(getNumber(step, "button")));
+                break;
+            case "pointerUp":
+                if (pressedButtons.remove(getNumber(step, "button"))) {
+                    device.mouseRelease(InputEvent.getMaskForButton(getNumber(step, "button")));
+                }
+                break;
+            case "scroll":
+                locate(step, current, timeout);
+                device.mouseMove(position.x, position.y);
+                device.mouseWheel((int) Math.round(getNumber(step, "deltaY") / WHEEL_NOTCH));
+                break;
+            case "keyDown":
+                char key = ((String) step.get("key")).charAt(0);
+                pressRealKey(device, key);
+                pressedKeys.add(key);
+                break;
+            case "keyUp":
+                if (pressedKeys.remove(((String) step.get("key")).charAt(0))) {
+                    device.keyRelease(getCode(((String) step.get("key")).charAt(0)));
+                }
+                break;
+            default:
+                throw new EngineException(EngineException.INVALID, "The step '" + type + "' is unknown.");
+        }
+
+        device.waitForIdle();
+        EventThread.waitForEvents(timeout);
+    }
+
+    private static void pressRealKey(Robot device, char key) {
+        try {
+            device.keyPress(getCode(key));
+        } catch (IllegalArgumentException e) {
+            throw new EngineException(EngineException.INVALID,
+                "The real keyboard has no key for the character U+" + String.format("%04X", (int) key) + ".");
+        }
+    }
+
+    private static void takeFocus(Window window, long timeout) throws Exception {
+        if (window.isActive() || window.getType() == Window.Type.POPUP) {
+            return;
+        }
+
+        EventThread.call(() -> {
+            ComponentTree.assertNotBlocked(window);
+            window.toFront();
+            window.requestFocus();
+            return null;
+        }, timeout);
+
+        if (Wait.until(() -> window.isActive() ? Boolean.TRUE : null, 1000) == null) {
+            throw new EngineException(EngineException.NOT_INTERACTABLE,
+                "Windows did not let the application come to the front, so no real input was sent.");
+        }
+    }
+
+    private Robot getRobot() throws AWTException {
+        if (robot == null) {
+            if (GraphicsEnvironment.isHeadless()) {
+                throw new EngineException(EngineException.UNSUPPORTED, "There is no real mouse and keyboard here.");
+            }
+
+            robot = new Robot();
+            robot.setAutoDelay(10);
+        }
+
+        return robot;
+    }
+
+    private static int getCode(char key) {
+        if (KeyMap.getModifier(key) != 0) {
+            return KeyMap.getModifierCode(key);
+        }
+
+        return KeyMap.getCode(key) == KeyEvent.VK_UNDEFINED
+            ? KeyEvent.getExtendedKeyCodeForChar(key)
+            : KeyMap.getCode(key);
+    }
+
+    private static int getNumber(Map<String, Object> step, String name) {
+        Object value = step.get(name);
+
+        return value instanceof Number ? ((Number) value).intValue() : 0;
+    }
+}

@@ -74,6 +74,21 @@ public class WindowsController(
         return WebDriverResponse.New(image);
     }
 
+    [HttpDelete("session/{session}/window")]
+    [SwaggerOperation(Summary = Catalog.RemoveWindow)]
+    public async Task<IActionResult> RemoveWindow(
+        string session,
+        CancellationToken cancellationToken
+    )
+    {
+        var open = await windows.RemoveWindowAsync(
+            session,
+            cancellationToken
+        ).ConfigureAwait(false);
+
+        return WebDriverResponse.New(open.Select(i => i.Reference));
+    }
+
     [HttpPost("session/{session}/window/maximize")]
     [SwaggerOperation(Summary = Catalog.SetMaximized)]
     public async Task<IActionResult> SetMaximized(
@@ -110,6 +125,7 @@ public class WindowsController(
         public const string GetRectangle = "Reads the place and size of the current window.";
         public const string GetTitle = "Reads the title of the current window.";
         public const string NewScreenshot = "Takes a PNG image of the current window, also when other windows cover it.";
+        public const string RemoveWindow = "Closes the current window and reads the handles of the others.";
         public const string SetMaximized = "Maximizes the current window.";
         public const string SwitchWindow = "Switches to a window by its handle or its exact title.";
         public const string Tag = "Reads and switches windows.";

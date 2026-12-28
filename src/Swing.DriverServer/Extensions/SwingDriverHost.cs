@@ -110,6 +110,7 @@ public static class SwingDriverHost
         builder.Services.AddSingleton(driverSettings ?? new SwingDriverSettings());
         builder.Services.AddSingleton<ISwingApplicationHost, SwingApplicationHost>();
         builder.Services.AddSingleton<SessionsRepository>();
+        builder.Services.AddSingleton<ControlsRepository>();
         builder.Services.AddSingleton<ElementsRepository>();
         builder.Services.AddSingleton<WindowsRepository>();
     }

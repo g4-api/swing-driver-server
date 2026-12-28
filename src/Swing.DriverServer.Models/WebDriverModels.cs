@@ -53,6 +53,14 @@ public class SwingOptionsModel : SwingLaunchOptionsModel
     public SwingAttachOptionsModel Attach { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether the actions route moves the real mouse and presses the real keys.
+    /// </summary>
+    /// <remarks>
+    /// The default sends events to the application only, so the person at the computer can go on working.
+    /// </remarks>
+    public bool RealInput { get; set; }
+
+    /// <summary>
     /// Gets or sets the time in milliseconds until the first window is open. Null uses the setting of the server.
     /// </summary>
     public int? StartTimeout { get; set; }

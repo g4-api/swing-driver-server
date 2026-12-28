@@ -35,6 +35,15 @@ internal static class JavaTestEnvironment
         "fixture",
         "swing-fixture.jar"
     );
+
+    /// <summary>
+    /// Gets the jar of the simulator.
+    /// </summary>
+    public static string SimulatorPath => Path.Combine(
+        GetArtifactsDirectory(),
+        "simulator",
+        "swing-simulator.jar"
+    );
     #endregion
 
     #region *** Methods      ***

@@ -190,6 +190,16 @@ internal sealed class SwingAgent : ISwingAgent
                 errorKind: null,
                 message
             ),
+            "noSuchElement" => new SwingDriverException(
+                WebDriverErrorCodes.NoSuchElement,
+                errorKind: null,
+                message
+            ),
+            "unsupportedOperation" => new SwingDriverException(
+                WebDriverErrorCodes.UnsupportedOperation,
+                errorKind: null,
+                message
+            ),
             "timeout" => new SwingDriverException(
                 WebDriverErrorCodes.Timeout,
                 SwingErrorKinds.ApplicationBusy,

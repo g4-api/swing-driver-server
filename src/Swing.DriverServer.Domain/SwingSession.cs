@@ -25,6 +25,11 @@ public sealed class SwingSession(
     public ISwingApplication Application { get; } = application;
 
     /// <summary>
+    /// Gets the time the application gets for one request.
+    /// </summary>
+    public TimeSpan CommandTimeout { get; } = commandTimeout;
+
+    /// <summary>
     /// Gets the identifier the client uses.
     /// </summary>
     public string Id { get; } = $"{Guid.NewGuid()}";
@@ -64,7 +69,7 @@ public sealed class SwingSession(
         return Application.Agent.InvokeAsync<T>(
             method,
             parameters,
-            commandTimeout,
+            CommandTimeout,
             cancellationToken
         );
     }

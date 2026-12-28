@@ -50,6 +50,15 @@ public static class SwingNodeAttributes
             ("selected", ConvertToText(node.Selected)),
             ("editable", ConvertToText(node.Editable)),
             ("modal", ConvertToText(node.Modal)),
+            ("value", node.Value),
+            ("index", ConvertToText(node.Index)),
+            ("column", node.Column),
+            ("expanded", ConvertToText(node.Expanded)),
+            ("leaf", ConvertToText(node.Leaf)),
+            ("rowCount", ConvertToText(node.RowCount)),
+            ("columnCount", ConvertToText(node.ColumnCount)),
+            ("itemCount", ConvertToText(node.ItemCount)),
+            ("partial", ConvertToText(node.Partial)),
             ("x", ConvertToText(node.X)),
             ("y", ConvertToText(node.Y)),
             ("width", ConvertToText(node.Width)),
@@ -71,9 +80,9 @@ public static class SwingNodeAttributes
     }
 
     // Writes a number the same way on every machine.
-    private static string ConvertToText(int value)
+    private static string ConvertToText(int? value)
     {
-        return value.ToString(CultureInfo.InvariantCulture);
+        return value?.ToString(CultureInfo.InvariantCulture);
     }
     #endregion
 }

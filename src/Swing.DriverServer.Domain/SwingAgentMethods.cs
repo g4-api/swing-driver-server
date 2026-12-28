@@ -17,6 +17,21 @@ public static class SwingAgentMethods
     public const string Capture = "capture";
 
     /// <summary>
+    /// Opens the context menu of a control and chooses an item. Takes <c>ref</c>, <c>path</c> and <c>wait</c>.
+    /// </summary>
+    public const string ChooseContextMenu = "contextMenu";
+
+    /// <summary>
+    /// Chooses files in a file chooser. Takes <c>ref</c> and <c>paths</c>.
+    /// </summary>
+    public const string ChooseFiles = "files";
+
+    /// <summary>
+    /// Chooses an item of a menu. Takes <c>ref</c>, <c>path</c> and <c>wait</c>.
+    /// </summary>
+    public const string ChooseMenu = "menu";
+
+    /// <summary>
     /// Removes the text of a control. Takes <c>ref</c>.
     /// </summary>
     public const string Clear = "clear";
@@ -27,14 +42,54 @@ public static class SwingAgentMethods
     public const string Click = "click";
 
     /// <summary>
+    /// Closes an internal frame or the window of a control. Takes <c>ref</c>.
+    /// </summary>
+    public const string Close = "close";
+
+    /// <summary>
+    /// Closes a node of a tree. Takes <c>ref</c>.
+    /// </summary>
+    public const string Collapse = "collapse";
+
+    /// <summary>
+    /// Opens a node of a tree. Takes <c>ref</c> and <c>wait</c>.
+    /// </summary>
+    public const string Expand = "expand";
+
+    /// <summary>
+    /// Finds a cell or a row. Takes <c>ref</c>, <c>row</c> or <c>where</c>, and <c>column</c>.
+    /// </summary>
+    public const string FindCell = "cell";
+
+    /// <summary>
+    /// Finds an entry or a tab. Takes <c>ref</c>, and <c>text</c> or <c>index</c>.
+    /// </summary>
+    public const string FindItem = "item";
+
+    /// <summary>
+    /// Finds a node of a tree. Takes <c>ref</c>, <c>path</c> and <c>wait</c>.
+    /// </summary>
+    public const string FindNode = "node";
+
+    /// <summary>
     /// Reads one control without its children. Takes <c>ref</c>.
     /// </summary>
     public const string GetElement = "element";
 
     /// <summary>
+    /// Finds the control at a place of the screen. Takes <c>x</c>, <c>y</c> and the preferred window as <c>ref</c>.
+    /// </summary>
+    public const string GetElementAt = "at";
+
+    /// <summary>
     /// Loads Jemmy and returns its version.
     /// </summary>
     public const string GetJemmyVersion = "jemmy";
+
+    /// <summary>
+    /// Reads an allowed property. Takes <c>ref</c> and <c>member</c>.
+    /// </summary>
+    public const string GetProperty = "get";
 
     /// <summary>
     /// Reads all windows with their controls, or one control and its children when <c>ref</c> is given.
@@ -47,7 +102,12 @@ public static class SwingAgentMethods
     public const string GetWindows = "windows";
 
     /// <summary>
-    /// Maximizes the window of a control. Takes <c>ref</c>.
+    /// Calls an allowed method. Takes <c>ref</c>, <c>member</c> and <c>arguments</c>.
+    /// </summary>
+    public const string InvokeMember = "call";
+
+    /// <summary>
+    /// Maximizes an internal frame or the window of a control. Takes <c>ref</c>.
     /// </summary>
     public const string Maximize = "maximize";
 
@@ -55,6 +115,26 @@ public static class SwingAgentMethods
     /// Answers without touching the application.
     /// </summary>
     public const string Ping = "ping";
+
+    /// <summary>
+    /// Plays keys, pointer and wheel. Takes the current window as <c>ref</c>, <c>steps</c> and <c>real</c>.
+    /// </summary>
+    public const string PlayInput = "actions";
+
+    /// <summary>
+    /// Releases the keys and buttons that are still pressed. Takes <c>real</c>.
+    /// </summary>
+    public const string ReleaseInput = "release";
+
+    /// <summary>
+    /// Gives an internal frame or a window the normal size. Takes <c>ref</c>.
+    /// </summary>
+    public const string Restore = "restore";
+
+    /// <summary>
+    /// Writes an allowed property. Takes <c>ref</c>, <c>member</c> and <c>value</c>.
+    /// </summary>
+    public const string SetProperty = "set";
 
     /// <summary>
     /// Types behind the text of a control. Takes <c>ref</c> and <c>text</c>.

@@ -13,6 +13,12 @@ final class EngineException extends RuntimeException {
     /** The request has a missing or malformed member. */
     static final String INVALID = "invalidArgument";
 
+    /** The item, menu or node a request names does not exist. */
+    static final String NOT_FOUND = "noSuchElement";
+
+    /** The control or the engine does not offer what the request asks for. */
+    static final String UNSUPPORTED = "unsupportedOperation";
+
     /** The event dispatch thread did not finish the work in time. */
     static final String TIMEOUT = "timeout";
 

@@ -56,6 +56,37 @@ public class WindowsRepository(SessionsRepository sessions)
     }
 
     /// <summary>
+    /// Closes the current window the way its close button does.
+    /// </summary>
+    /// <param name="session">The session.</param>
+    /// <param name="cancellationToken">Stops the wait.</param>
+    /// <returns>The windows that are still open. The closed one is among them when the application kept it.</returns>
+    public async Task<IReadOnlyList<SwingNodeModel>> RemoveWindowAsync(
+        string session,
+        CancellationToken cancellationToken
+    )
+    {
+        var window = await GetWindowAsync(session, cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            await InvokeAsync(
+                session,
+                SwingAgentMethods.Close,
+                window.Reference,
+                cancellationToken
+            ).ConfigureAwait(false);
+
+            return await GetWindowsAsync(session, cancellationToken).ConfigureAwait(false);
+        }
+        catch (SwingDriverException e) when (e.ErrorKind == SwingErrorKinds.ApplicationClosed)
+        {
+            // Many applications end with their last window, so nothing is left to list.
+            return [];
+        }
+    }
+
+    /// <summary>
     /// Maximizes the current window.
     /// </summary>
     /// <param name="session">The session.</param>

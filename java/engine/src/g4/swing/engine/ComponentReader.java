@@ -3,12 +3,12 @@ package g4.swing.engine;
 import java.awt.Button;
 import java.awt.Checkbox;
 import java.awt.Component;
-import java.awt.Container;
 import java.awt.Dialog;
 import java.awt.Frame;
 import java.awt.KeyboardFocusManager;
 import java.awt.Label;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.TextComponent;
 import java.awt.TextField;
 import java.awt.Window;
@@ -23,6 +23,11 @@ import javax.swing.JComponent;
 import javax.swing.JInternalFrame;
 import javax.swing.JLabel;
 import javax.swing.JPasswordField;
+import javax.swing.JProgressBar;
+import javax.swing.JScrollBar;
+import javax.swing.JSlider;
+import javax.swing.JSpinner;
+import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
 
 /**
@@ -41,8 +46,39 @@ final class ComponentReader {
     /** Reads one control without its children. */
     Map<String, Object> readElement(String reference) {
         Component component = registry.resolve(reference);
+        Item item = Items.resolve(component, reference);
 
-        return read(component, getPath(component));
+        return item == null
+            ? read(component, getPath(component))
+            : read(item, registry.getReference(component), getPath(component));
+    }
+
+    /** Reads the deepest control or item at a place of the screen, or returns null when there is none. */
+    Map<String, Object> readElementAt(Point point, String windowReference) {
+        Window preferred = windowReference == null
+            ? null
+            : ComponentTree.getWindow(registry.resolve(windowReference));
+        Window window = ComponentTree.getWindowAt(point, preferred);
+
+        if (window == null) {
+            return null;
+        }
+
+        Component component = SwingUtilities.getDeepestComponentAt(
+            window, point.x - window.getX(), point.y - window.getY());
+        component = component == null ? window : component;
+
+        Point location = component.getLocationOnScreen();
+        Item item = Items.getItemAt(component, new Point(point.x - location.x, point.y - location.y));
+
+        return item == null
+            ? read(component, getPath(component))
+            : read(item, registry.getReference(component), getPath(component));
+    }
+
+    /** Reads an item that was just found. */
+    Map<String, Object> readItem(Item item) {
+        return read(item, registry.getReference(item.owner), getPath(item.owner));
     }
 
     /** Reads the subtree of a control, or every open window when there is no reference. */
@@ -51,13 +87,15 @@ final class ComponentReader {
 
         if (reference != null) {
             Component component = registry.resolve(reference);
-            nodes.add(readBranch(component, getPath(component)));
+            Item item = Items.resolve(component, reference);
+            nodes.add(item == null
+                ? readBranch(component, getPath(component))
+                : readBranch(item, registry.getReference(component), getPath(component)));
 
             return nodes;
         }
 
-        List<Window> windows = getWindows();
-        for (Window window : windows) {
+        for (Window window : ComponentTree.getWindows()) {
             nodes.add(readBranch(window, getPath(window)));
         }
 
@@ -68,7 +106,7 @@ final class ComponentReader {
     List<Object> readWindows() {
         List<Object> nodes = new ArrayList<>();
 
-        for (Window window : getWindows()) {
+        for (Window window : ComponentTree.getWindows()) {
             nodes.add(read(window, getPath(window)));
         }
 
@@ -78,14 +116,15 @@ final class ComponentReader {
     private Map<String, Object> readBranch(Component component, String path) {
         Map<String, Object> node = read(component, path);
 
-        if (!(component instanceof Container)) {
-            return node;
+        List<Object> children = new ArrayList<>();
+
+        for (Item item : Items.getItems(component)) {
+            children.add(readBranch(item, (String) node.get("ref"), path));
         }
 
-        List<Object> children = new ArrayList<>();
         Map<String, Integer> positions = new HashMap<>();
 
-        for (Component child : ((Container) component).getComponents()) {
+        for (Component child : ComponentTree.getChildren(component)) {
             // Count hidden controls too, so a path does not change when a sibling is shown.
             String type = getType(child);
             int position = positions.merge(type, 1, Integer::sum) - 1;
@@ -99,6 +138,44 @@ final class ComponentReader {
         if (!children.isEmpty()) {
             node.put("children", children);
         }
+
+        return node;
+    }
+
+    private Map<String, Object> readBranch(Item item, String ownerReference, String ownerPath) {
+        Map<String, Object> node = read(item, ownerReference, ownerPath);
+        List<Object> children = new ArrayList<>();
+
+        for (Item child : item.getChildren()) {
+            children.add(readBranch(child, ownerReference, ownerPath));
+        }
+
+        if (!children.isEmpty()) {
+            node.put("children", children);
+        }
+
+        return node;
+    }
+
+    private static Map<String, Object> read(Item item, String ownerReference, String ownerPath) {
+        Map<String, Object> node = new LinkedHashMap<>();
+        node.put("ref", ownerReference + Items.SEPARATOR + item.getKey());
+        node.put("id", ownerPath + item.getPath());
+        node.put("type", item.getType());
+        put(node, "text", item.getText());
+        node.put("enabled", item.isEnabled());
+        node.put("focused", false);
+        node.put("selected", item.isSelected());
+        item.describe(node);
+
+        // An item without a place, such as an entry of a closed combo box, has a size of zero.
+        Rectangle bounds = item.getBounds();
+        bounds = bounds == null ? new Rectangle() : bounds;
+        Point location = item.owner.isShowing() ? item.owner.getLocationOnScreen() : item.owner.getLocation();
+        node.put("x", location.x + bounds.x);
+        node.put("y", location.y + bounds.y);
+        node.put("width", bounds.width);
+        node.put("height", bounds.height);
 
         return node;
     }
@@ -128,6 +205,9 @@ final class ComponentReader {
             node.put("modal", ((Dialog) component).isModal());
         }
 
+        put(node, "value", getValue(component));
+        Items.describe(component, node);
+
         // A control can lose its window between two reads; it then has a size but no place on the screen.
         Point location = component.isShowing() ? component.getLocationOnScreen() : component.getLocation();
         node.put("x", location.x);
@@ -140,16 +220,18 @@ final class ComponentReader {
 
     /** The path from the window to the control, for example {@code /JFrame[0]/JRootPane[0]/JButton[2]}. */
     private static String getPath(Component component) {
-        Container parent = component instanceof Window ? null : component.getParent();
+        Component parent = ComponentTree.getParent(component);
         String type = getType(component);
-        Object[] siblings = parent == null ? getWindows().toArray() : parent.getComponents();
+        List<? extends Component> siblings = parent == null
+            ? ComponentTree.getWindows()
+            : ComponentTree.getChildren(parent);
         int position = 0;
 
-        for (Object sibling : siblings) {
+        for (Component sibling : siblings) {
             if (sibling == component) {
                 break;
             }
-            if (getType((Component) sibling).equals(type)) {
+            if (getType(sibling).equals(type)) {
                 position++;
             }
         }
@@ -158,7 +240,12 @@ final class ComponentReader {
     }
 
     /** The class of Swing or AWT behind the control, so {@code class SaveButton extends JButton} is a JButton. */
-    private static String getType(Component component) {
+    static String getType(Component component) {
+        // The icon of a minimized internal frame is a nested class, which the rule below would skip.
+        if (component instanceof JInternalFrame.JDesktopIcon) {
+            return "JDesktopIcon";
+        }
+
         Class<?> type = component.getClass();
 
         while (!type.getName().startsWith("javax.swing.") && !type.getName().startsWith("java.awt.")
@@ -178,10 +265,29 @@ final class ComponentReader {
         return label instanceof JLabel ? ((JLabel) label).getText() : null;
     }
 
-    private static String getText(Component component) {
-        // A password never leaves the application, whatever the driver asks for.
-        if (component instanceof JPasswordField
-            || component instanceof TextField && ((TextField) component).echoCharIsSet()) {
+    /** The position of a slider and similar controls. */
+    private static String getValue(Component component) {
+        if (component instanceof JSlider) {
+            return String.valueOf(((JSlider) component).getValue());
+        }
+        if (component instanceof JProgressBar) {
+            return String.valueOf(((JProgressBar) component).getValue());
+        }
+        if (component instanceof JScrollBar) {
+            return String.valueOf(((JScrollBar) component).getValue());
+        }
+
+        return component instanceof JSpinner ? String.valueOf(((JSpinner) component).getValue()) : null;
+    }
+
+    /** Tells whether a control hides its text. A password never leaves the application, whatever the driver asks. */
+    static boolean isSecret(Component component) {
+        return component instanceof JPasswordField
+            || component instanceof TextField && ((TextField) component).echoCharIsSet();
+    }
+
+    static String getText(Component component) {
+        if (isSecret(component)) {
             return null;
         }
 
@@ -195,9 +301,14 @@ final class ComponentReader {
             return ((JTextComponent) component).getText();
         }
         if (component instanceof JComboBox) {
-            Object item = ((JComboBox<?>) component).getSelectedItem();
+            JComboBox<?> combo = (JComboBox<?>) component;
 
-            return item == null ? null : item.toString();
+            // Show an entry the way the entry itself does. An editable combo box can hold a text that is no entry.
+            if (combo.getSelectedIndex() >= 0) {
+                return new ListItem(combo, combo.getSelectedIndex()).getText();
+            }
+
+            return combo.getSelectedItem() == null ? null : combo.getSelectedItem().toString();
         }
         if (component instanceof Frame) {
             return ((Frame) component).getTitle();
@@ -205,8 +316,8 @@ final class ComponentReader {
         if (component instanceof Dialog) {
             return ((Dialog) component).getTitle();
         }
-        if (component instanceof JInternalFrame) {
-            return ((JInternalFrame) component).getTitle();
+        if (ComponentTree.getInternalFrame(component) != null) {
+            return ComponentTree.getInternalFrame(component).getTitle();
         }
         if (component instanceof Label) {
             return ((Label) component).getText();
@@ -222,18 +333,6 @@ final class ComponentReader {
         }
 
         return null;
-    }
-
-    private static List<Window> getWindows() {
-        List<Window> windows = new ArrayList<>();
-
-        for (Window window : Window.getWindows()) {
-            if (window.isShowing()) {
-                windows.add(window);
-            }
-        }
-
-        return windows;
     }
 
     private static void put(Map<String, Object> node, String name, String value) {
