@@ -1,0 +1,146 @@
+# Workflow to build and test the Swing driver. The release and preview pipelines call it, so a release is built and
+# tested exactly like every change.
+name: Build & Test
+
+# Permissions for the workflow
+permissions:
+  contents: read
+
+# Trigger the workflow on a push to the development branch, on pull requests, and from the other pipelines
+on:
+  push:
+    branches:
+      - development
+  pull_request:
+    branches:
+      - development
+      - main
+  workflow_call:
+    inputs:
+      version:
+        description: The version of the packages; empty builds and tests without packages
+        required: false
+        type: string
+        default: ''
+
+# Set environment variables
+env:
+  buildConfiguration: 'Release'
+  solutionName: Swing
+  testProjectName: Swing.DriverServer.UnitTests
+
+# Define jobs for the workflow
+jobs:
+  # Job to build the Java and .NET parts, test them, and pack them for a release
+  new-build:
+    name: Build & Test
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+    # Step to checkout the repository
+    - name: Checkout repository
+      uses: actions/checkout@v7
+
+    # Step to setup the .NET SDK that global.json names
+    - name: Setup .NET SDK
+      uses: actions/setup-dotnet@v6
+      with:
+        global-json-file: global.json
+
+    # Step to setup the 32-bit JDKs; version 8 runs the tests, version 17 gives the runtime that ships
+    - name: Setup 32-bit JDKs
+      uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        architecture: x86
+        java-version: |
+          8
+          17
+
+    # Step to setup the 64-bit JDKs; the last one builds
+    - name: Setup 64-bit JDKs
+      uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        architecture: x64
+        java-version: |
+          8
+          11
+          17
+          21
+          25
+
+    # Step to build the agent, Jemmy, the attach helper with its two runtimes, the simulator and the test application
+    - name: Build Java Parts
+      shell: pwsh
+      run: ./scripts/Build-SwingAgent.ps1 -JdkPath $env:JAVA_HOME_25_X64 -JdkPathX86 $env:JAVA_HOME_17_X86
+
+    # Step to set the version shown by the driver's console logo
+    - name: Set Version
+      if: ${{ inputs.version != '' }}
+      shell: pwsh
+      env:
+        buildVersion: ${{ inputs.version }}
+      run: |
+        $path = 'src/Swing.DriverServer/Program.cs'
+        $content = Get-Content -Path $path -Raw
+        if (-not $content.Contains('"0000.00.00.0000"')) {
+            throw "The version placeholder is missing in '$path'."
+        }
+        $content.Replace('"0000.00.00.0000"', "`"$env:buildVersion`"") | Set-Content -Path $path -NoNewline
+
+    # Step to build the solution; a warning stops the pipeline
+    - name: Build Solution
+      shell: pwsh
+      run: dotnet build ${{ env.solutionName }}.slnx --configuration ${{ env.buildConfiguration }} -warnaserror
+
+    # Step to collect the JDKs in the folder layout that the live tests expect
+    - name: Collect Test JDKs
+      shell: pwsh
+      run: |
+        $root = Join-Path $env:RUNNER_TEMP 'jdks'
+        New-Item -ItemType Directory -Path $root | Out-Null
+        foreach ($name in '8-x64', '8-x86', '11-x64', '17-x64', '21-x64', '25-x64') {
+            $variable = 'JAVA_HOME_' + $name.Replace('-', '_').ToUpperInvariant()
+            $target = [Environment]::GetEnvironmentVariable($variable)
+            if (-not $target) { throw "The variable $variable is not set." }
+            New-Item -ItemType Junction -Path (Join-Path $root $name) -Target $target | Out-Null
+        }
+        "SWING_DRIVER_JDKS=$root" >> $env:GITHUB_ENV
+
+    # Step to run all tests on every Java version; only the test that moves the real mouse skips itself
+    - name: Test
+      shell: pwsh
+      run: >-
+        dotnet test tests/${{ env.testProjectName }}/${{ env.testProjectName }}.csproj
+        --configuration ${{ env.buildConfiguration }}
+        --no-build
+        --logger "console;verbosity=normal"
+        --logger trx
+        --results-directory test_results
+
+    # Step to keep the test results, which matter most after a failure
+    - name: Upload Test Results
+      if: ${{ always() }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: test-results
+        path: test_results
+        if-no-files-found: ignore
+
+    # Step to publish and pack the driver, the inspector and the simulator. A change packs them too, so a broken
+    # package shows before the release.
+    - name: Publish Packages
+      shell: pwsh
+      env:
+        buildVersion: ${{ inputs.version || '0.0.0.0' }}
+      run: ./scripts/Publish-SwingDriver.ps1 -Version $env:buildVersion -Configuration $env:buildConfiguration
+
+    # Step to upload the packages
+    - name: Upload Packages
+      uses: actions/upload-artifact@v7
+      with:
+        name: packages
+        path: artifacts/packages/*.zip
+        if-no-files-found: error

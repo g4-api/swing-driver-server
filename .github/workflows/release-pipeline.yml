@@ -1,0 +1,79 @@
+# Workflow to build, test, and release the Swing driver, the inspector and the simulator for production
+name: Build & Release Production
+
+# Permissions for the workflow
+permissions:
+  contents: write
+
+# Trigger the workflow on push to the main branch, or manually using the workflow_dispatch event; documentation-only
+# changes do not cut a release on push
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'README.md'
+      - 'docs/**'
+
+# Define jobs for the workflow
+jobs:
+  # Job to get the version of the build
+  new-version:
+    name: New Version
+    runs-on: windows-latest
+
+    # Outputs of the job
+    outputs:
+      buildVersion: ${{ steps.parse-version.outputs.version }}
+
+    steps:
+    # Step to create the version from the date and the run number; the publish script validates its form
+    - name: Parse Build Version for GitHub Tag
+      id: parse-version
+      shell: pwsh
+      run: echo "version=$(Get-Date -UFormat '%Y.%m.%d').${{ github.run_number }}" >> $env:GITHUB_OUTPUT
+
+  # Job to build, test, and pack; a failed test stops the release
+  new-build:
+    name: Build Version ${{ needs.new-version.outputs.buildVersion }}
+    needs: new-version
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci-pipeline.yml
+    with:
+      version: ${{ needs.new-version.outputs.buildVersion }}
+
+  # Job to create a GitHub release and tag the new version
+  new-release:
+    name: New GitHub Release Version ${{ needs.new-version.outputs.buildVersion }}
+    runs-on: windows-latest
+    needs:
+      - new-version
+      - new-build
+
+    # Set environment variables specific to the release job
+    env:
+      buildVersion: ${{ needs.new-version.outputs.buildVersion }}
+
+    steps:
+    # Step to download the packages
+    - name: Download Packages
+      uses: actions/download-artifact@v8
+      with:
+        name: packages
+        path: packages
+
+    # Step to create a GitHub release and tag
+    - name: Create GitHub Release & Tag v${{ env.buildVersion }}
+      uses: softprops/action-gh-release@v3
+      with:
+        files: packages/*.zip
+        fail_on_unmatched_files: true
+        tag_name: v${{ env.buildVersion }}
+        target_commitish: ${{ github.sha }}
+        name: Production v${{ env.buildVersion }}
+        generate_release_notes: true
+        prerelease: false
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
