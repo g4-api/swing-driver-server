@@ -161,6 +161,7 @@ final class InputActions {
             Point offset = new Point(getNumber(step, "x"), getNumber(step, "y"));
             String origin = (String) step.get("origin");
             Window target = null;
+            Point targetLocation = null;
 
             if ("pointer".equals(origin)) {
                 position = new Point(position.x + offset.x, position.y + offset.y);
@@ -169,27 +170,40 @@ final class InputActions {
             } else {
                 Component component = registry.resolve(origin);
                 Point point = ComponentActions.prepareClick(component, Items.resolve(component, origin));
-                SwingUtilities.convertPointToScreen(point, component);
-                position = new Point(point.x + offset.x, point.y + offset.y);
                 target = ComponentTree.getWindow(component);
+                targetLocation = getScreenLocation(target);
+                point = SwingUtilities.convertPoint(component, point, target);
+                position = new Point(targetLocation.x + point.x + offset.x, targetLocation.y + point.y + offset.y);
             }
 
             if (pressedButtons.isEmpty()) {
-                target = target == null ? ComponentTree.getWindowAt(position, current) : target;
-                window = target == null ? current : target;
-                source = getSource(window, position);
+                Window found = target == null ? ComponentTree.getWindowAt(position, current) : target;
+                window = found == null ? current : found;
             }
 
-            sourceLocation = source.isShowing() ? source.getLocationOnScreen() : new Point();
+            // Read the place of a window only once. Linux moves a new window while it opens, so a second read can
+            // differ from the first, and the click then lands beside the control.
+            Point windowLocation = window == target ? targetLocation : getScreenLocation(window);
+
+            if (pressedButtons.isEmpty()) {
+                source = getSource(window, new Point(position.x - windowLocation.x, position.y - windowLocation.y));
+            }
+
+            Point inside = SwingUtilities.convertPoint(source, new Point(), window);
+            sourceLocation = new Point(windowLocation.x + inside.x, windowLocation.y + inside.y);
 
             return null;
         }, timeout);
     }
 
+    // Reads the place of a window on the screen, which only a visible window has.
+    private static Point getScreenLocation(Window window) {
+        return window.isShowing() ? window.getLocationOnScreen() : window.getLocation();
+    }
+
     /** Lightweight controls get their events from the window, which also adds enter, exit and drag. */
-    private static Component getSource(Window window, Point position) {
-        Component component = SwingUtilities.getDeepestComponentAt(
-            window, position.x - window.getX(), position.y - window.getY());
+    private static Component getSource(Window window, Point inside) {
+        Component component = SwingUtilities.getDeepestComponentAt(window, inside.x, inside.y);
 
         while (component != null && component.isLightweight()) {
             component = component.getParent();
