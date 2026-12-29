@@ -26,9 +26,9 @@ public static class InputActionsFactory
     private const char FirstSpecialKey = '\uE000';
     private const char LastSpecialKey = '\uF8FF';
 
-    // The special keys Java has no use for: Cancel, Pause, the separators of the number block, Meta and others.
-    private const string UnsupportedKeys = "\uE001\uE00B\uE018\uE019\uE024\uE025\uE026\uE027\uE028\uE029\uE03D\uE040"
-        + "\uE053\uE054\uE055\uE056\uE057\uE058\uE059\uE05A\uE05B\uE05C\uE05D";
+    // The special keys Java has no use for: Cancel, Pause, the separators of the number block and others.
+    private const string UnsupportedKeys = "\uE001\uE00B\uE018\uE019\uE024\uE025\uE026\uE027\uE028\uE029\uE040"
+        + "\uE054\uE055\uE056\uE057\uE058\uE059\uE05A\uE05B\uE05C\uE05D";
     #endregion
 
     #region *** Methods      ***

@@ -73,7 +73,7 @@ public class InputActionsFactoryTests
         WebDriverErrorCodes.InvalidArgument
     )]
     [DataRow(
-        """{"actions":[{"type":"key","actions":[{"type":"keyDown","value":"\uE03D"}]}]}""",
+        """{"actions":[{"type":"key","actions":[{"type":"keyDown","value":"\uE040"}]}]}""",
         WebDriverErrorCodes.UnsupportedOperation
     )]
     [DataRow(

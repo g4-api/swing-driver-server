@@ -542,7 +542,10 @@ public class SwingSimulatorTests
         await session.SendRequestAsync($"/element/{entry}/click");
         Assert.AreEqual("Entries [Entry 4321]", await session.GetStatusAsync());
 
-        // Act: click two entries while the control key is held.
+        // Act: click two entries while the key for a second selection is held. That is the command key on a Mac.
+        var modifier = OperatingSystem.IsMacOS()
+            ? "\uE03D"
+            : "\uE009";
         var second = SimulatorSession.NewOrigin(await session.FindAsync("//Item[@text='Product 4']"));
         await session.InvokeClickAsync("//Item[@text='Product 2']");
         object[] keys =
@@ -550,7 +553,7 @@ public class SwingSimulatorTests
             new
             {
                 type = "keyDown",
-                value = "\uE009"
+                value = modifier
             },
             Rest,
             Rest,
@@ -558,7 +561,7 @@ public class SwingSimulatorTests
             new
             {
                 type = "keyUp",
-                value = "\uE009"
+                value = modifier
             }
         ];
         object[] pointer =

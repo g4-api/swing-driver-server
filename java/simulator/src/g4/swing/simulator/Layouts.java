@@ -85,6 +85,9 @@ final class Layouts {
     static JScrollPane scroll(String name, Component component, int width, int height) {
         JScrollPane pane = name(name, new JScrollPane(component));
         pane.setPreferredSize(new Dimension(width, height));
+
+        // On a small screen the layout uses the minimum sizes, and the one of Swing hides the whole content.
+        pane.setMinimumSize(new Dimension(width / 2, height / 2));
         pane.getVerticalScrollBar().setUnitIncrement(16);
 
         return pane;

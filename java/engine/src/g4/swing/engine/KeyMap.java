@@ -68,6 +68,9 @@ final class KeyMap {
             case '\uE00A':
             case '\uE052':
                 return InputEvent.ALT_DOWN_MASK;
+            case '\uE03D':
+            case '\uE053':
+                return InputEvent.META_DOWN_MASK;
             default:
                 return 0;
         }
@@ -80,6 +83,8 @@ final class KeyMap {
                 return KeyEvent.VK_SHIFT;
             case InputEvent.CTRL_DOWN_MASK:
                 return KeyEvent.VK_CONTROL;
+            case InputEvent.META_DOWN_MASK:
+                return KeyEvent.VK_META;
             default:
                 return KeyEvent.VK_ALT;
         }

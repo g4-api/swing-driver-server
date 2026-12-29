@@ -41,6 +41,9 @@ final class InputActions {
 
     /** The window or AWT control that receives the pointer. A pressed button keeps it until the release. */
     private Component source;
+
+    /** Where the source was when the position was found. A window that moves afterwards takes the position along. */
+    private Point sourceLocation = new Point();
     private Window window;
     private int clickCount;
     private int clickButton;
@@ -174,6 +177,8 @@ final class InputActions {
                 source = getSource(window, position);
             }
 
+            sourceLocation = source.isShowing() ? source.getLocationOnScreen() : new Point();
+
             return null;
         }, timeout);
     }
@@ -221,11 +226,10 @@ final class InputActions {
     }
 
     private void postMouse(int id, Point screen, int button, int clicks) {
-        Point origin = source.isShowing() ? source.getLocationOnScreen() : new Point();
         boolean isMenuTrigger = button == MouseEvent.BUTTON3 && id == MouseEvent.MOUSE_RELEASED;
 
-        post(new MouseEvent(source, id, System.currentTimeMillis(), getModifiers(), screen.x - origin.x,
-            screen.y - origin.y, clicks, isMenuTrigger, button));
+        post(new MouseEvent(source, id, System.currentTimeMillis(), getModifiers(), screen.x - sourceLocation.x,
+            screen.y - sourceLocation.y, clicks, isMenuTrigger, button));
     }
 
     private void scroll(int distance, int modifiers) {
@@ -235,10 +239,9 @@ final class InputActions {
 
         // A short distance is still one notch, because half a notch would do nothing.
         int notches = (int) (Math.signum(distance) * Math.max(Math.round(Math.abs(distance) / WHEEL_NOTCH), 1));
-        Point origin = source.getLocationOnScreen();
         post(new MouseWheelEvent(source, MouseEvent.MOUSE_WHEEL, System.currentTimeMillis(),
-            getModifiers() | modifiers, position.x - origin.x, position.y - origin.y, 0, false,
-            MouseWheelEvent.WHEEL_UNIT_SCROLL, WHEEL_LINES, notches));
+            getModifiers() | modifiers, position.x - sourceLocation.x, position.y - sourceLocation.y, 0,
+            false, MouseWheelEvent.WHEEL_UNIT_SCROLL, WHEEL_LINES, notches));
     }
 
     private void pressKey(char key, long timeout) throws Exception {

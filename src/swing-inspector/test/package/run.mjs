@@ -69,13 +69,7 @@ async function readStatus() {
     });
 }
 
-// A build server on Linux has no sandbox for the browser. The package itself does not change.
-const sandboxArguments = process.platform === 'linux'
-    ? ['--no-sandbox']
-    : [];
-const program = spawn(getProgramPath(), [`--remote-debugging-port=${DEBUGGING_PORT}`, ...sandboxArguments], {
-    stdio: 'inherit'
-});
+const program = spawn(getProgramPath(), [`--remote-debugging-port=${DEBUGGING_PORT}`], { stdio: 'inherit' });
 const deadline = Date.now() + START_TIMEOUT_MILLISECONDS;
 let status = '';
 

@@ -195,7 +195,7 @@ async function startInspector() {
     }
 
     const driver = new DriverProcess(getDriverPath({
-        applicationPath: app.getAppPath(),
+        applicationPath: path.join(__dirname, '..', '..'),
         isPackaged: app.isPackaged,
         resourcesPath: process.resourcesPath
     }));

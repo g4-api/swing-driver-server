@@ -117,10 +117,15 @@ jobs:
       run: |
         sudo apt-get update
         sudo apt-get install --yes xvfb openbox
-        Xvfb :99 -screen 0 1920x1080x24 &
+        nohup Xvfb :99 -screen 0 1920x1080x24 > /dev/null 2>&1 &
         echo 'DISPLAY=:99' >> "$GITHUB_ENV"
         sleep 2
-        DISPLAY=:99 openbox &
+        DISPLAY=:99 nohup openbox > /dev/null 2>&1 &
+
+    # Step to allow the sandbox of the inspector's browser, which Ubuntu blocks for programs it does not know
+    - name: Allow Browser Sandbox
+      if: ${{ runner.os == 'Linux' }}
+      run: sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=0
 
     # Step to build the agent, Jemmy, the attach helper with its runtimes, the simulator and the test application
     - name: Build Java Parts
@@ -201,8 +206,7 @@ jobs:
         npm ci --no-audit --no-fund
         npm test
         $env:SWING_INSPECTOR_JAVA = Join-Path $env:JAVA_HOME 'bin' 'java'
-        $sandbox = if ($IsLinux) { @('--no-sandbox') } else { @() }
-        npx electron @sandbox test/window/run.cjs
+        npx electron test/window/run.cjs
 
     # Step to keep the pictures of the window, because nobody sees it on a build server
     - name: Upload Inspector Images
