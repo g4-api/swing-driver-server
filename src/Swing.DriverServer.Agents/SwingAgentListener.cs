@@ -45,10 +45,21 @@ internal sealed class SwingAgentListener : IDisposable
         var port = ((IPEndPoint)_listener.LocalEndpoint).Port;
 
         // The agent deletes the file after reading it; Dispose removes it when no agent came.
-        var directory = Path.Combine(Path.GetTempPath(), "g4-swing-driver");
-        Directory.CreateDirectory(directory);
-        ConnectionFile = Path.Combine(directory, $"{Guid.NewGuid():N}.properties");
-        File.WriteAllText(ConnectionFile, contents: $"port={port}\ntoken={_token}\n");
+        ConnectionFile = Path.Combine(Path.GetTempPath(), $"g4-swing-driver-{Guid.NewGuid():N}.properties");
+        var options = new FileStreamOptions
+        {
+            Access = FileAccess.Write,
+            Mode = FileMode.CreateNew
+        };
+
+        // Linux shares the temporary folder between all users, so only the owner may read the token.
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
+        using var writer = new StreamWriter(ConnectionFile, options);
+        writer.Write($"port={port}\ntoken={_token}\n");
     }
     #endregion
 

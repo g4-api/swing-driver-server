@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'" http-equiv="Content-Security-Policy">
+        <title>G4 Swing Inspector</title>
+        <link href="css/theme.css" rel="stylesheet">
+        <link href="components/controls.parameters.css" rel="stylesheet">
+        <link href="components/controls.layout.css" rel="stylesheet">
+        <link href="components/controls.visual.css" rel="stylesheet">
+        <link href="components/app-shell.parameters.css" rel="stylesheet">
+        <link href="components/app-shell.layout.css" rel="stylesheet">
+        <link href="components/app-shell.visual.css" rel="stylesheet">
+        <link href="components/element-tree.parameters.css" rel="stylesheet">
+        <link href="components/element-tree.layout.css" rel="stylesheet">
+        <link href="components/element-tree.visual.css" rel="stylesheet">
+        <link href="components/screen-canvas.parameters.css" rel="stylesheet">
+        <link href="components/screen-canvas.layout.css" rel="stylesheet">
+        <link href="components/screen-canvas.visual.css" rel="stylesheet">
+        <link href="components/details-panel.parameters.css" rel="stylesheet">
+        <link href="components/details-panel.layout.css" rel="stylesheet">
+        <link href="components/details-panel.visual.css" rel="stylesheet">
+        <link href="components/session-dialog.parameters.css" rel="stylesheet">
+        <link href="components/session-dialog.layout.css" rel="stylesheet">
+        <link href="components/session-dialog.visual.css" rel="stylesheet">
+        <script type="module" src="app.js"></script>
+    </head>
+    <body class="app-shell">
+        <header class="app-bar">
+            <span class="app-bar__mark" aria-hidden="true">G4</span>
+            <h1 class="app-bar__title">Swing Inspector</h1>
+            <label class="switch">
+                <input type="checkbox"
+                       id="highlighter"
+                       class="switch__input"
+                       data-test-id="highlighter-switch"
+                       checked
+                       role="switch">
+                <span class="switch__track"></span>
+                <span class="switch__text">
+                    <span class="switch__label">Highlighter</span>
+                    <span class="switch__hint">Frames the inspected control.</span>
+                </span>
+            </label>
+            <label class="switch" title="Works while the application has the keyboard focus.">
+                <input type="checkbox"
+                       id="follow-focus"
+                       class="switch__input"
+                       data-test-id="follow-focus-switch"
+                       role="switch">
+                <span class="switch__track"></span>
+                <span class="switch__text">
+                    <span class="switch__label">Follow focus</span>
+                    <span class="switch__hint">Selects the focused control.</span>
+                </span>
+            </label>
+            <button type="button"
+                    id="toggle-pause"
+                    class="button app-bar__pause"
+                    title="Pause or resume live inspection. The shortcut also works while the application has the focus."
+                    data-test-id="toggle-pause-button"
+                    aria-pressed="false">
+                <span id="pause-icon" class="button__icon" data-icon="pause"></span>
+                <span id="pause-label">Pause</span>
+                <kbd class="app-bar__key">Shift+F5</kbd>
+            </button>
+        </header>
+        <main id="workspace" class="workspace">
+            <section class="workspace__pane" aria-label="Applications and tree">
+                <div class="field">
+                    <label class="field__label" for="application">Application</label>
+                    <div class="field__row">
+                        <select id="application" class="input" data-test-id="application-select"></select>
+                        <button type="button"
+                                id="refresh-applications"
+                                class="button button--icon"
+                                title="List the running Swing applications again"
+                                data-test-id="refresh-applications-button"
+                                aria-label="Refresh applications">
+                            <span class="button__icon" data-icon="refresh"></span>
+                        </button>
+                        <button type="button"
+                                id="inspect-application"
+                                class="button button--primary"
+                                data-test-id="inspect-application-button">Inspect</button>
+                    </div>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="source">Source</label>
+                    <div class="field__row">
+                        <select id="source" class="input" data-test-id="source-select"></select>
+                    </div>
+                </div>
+                <div class="button-row">
+                    <button type="button"
+                            id="create-session"
+                            class="button"
+                            title="Connect to a Swing driver server, like Appium Inspector"
+                            data-test-id="create-session-button">
+                        <span class="button__icon" data-icon="add"></span>
+                        <span>Create session</span>
+                    </button>
+                    <button type="button"
+                            id="disconnect"
+                            class="button"
+                            title="Leave the source. A local application keeps running, and sessions the inspector created are ended."
+                            data-test-id="disconnect-button">
+                        <span class="button__icon" data-icon="stop"></span>
+                        <span>Disconnect</span>
+                    </button>
+                </div>
+                <div class="pane-header">
+                    <h2 class="section-title">Tree</h2>
+                    <button type="button"
+                            id="navigate-parent"
+                            class="button button--icon"
+                            title="Parent"
+                            data-direction="parent"
+                            data-test-id="navigate-parent-button"
+                            aria-label="Parent">
+                        <span class="button__icon" data-icon="arrowUp"></span>
+                    </button>
+                    <button type="button"
+                            id="navigate-first-child"
+                            class="button button--icon"
+                            title="First child"
+                            data-direction="firstChild"
+                            data-test-id="navigate-first-child-button"
+                            aria-label="First child">
+                        <span class="button__icon" data-icon="arrowDown"></span>
+                    </button>
+                    <button type="button"
+                            id="navigate-previous-sibling"
+                            class="button button--icon"
+                            title="Previous sibling"
+                            data-direction="previousSibling"
+                            data-test-id="navigate-previous-sibling-button"
+                            aria-label="Previous sibling">
+                        <span class="button__icon" data-icon="arrowLeft"></span>
+                    </button>
+                    <button type="button"
+                            id="navigate-next-sibling"
+                            class="button button--icon"
+                            title="Next sibling"
+                            data-direction="nextSibling"
+                            data-test-id="navigate-next-sibling-button"
+                            aria-label="Next sibling">
+                        <span class="button__icon" data-icon="arrowRight"></span>
+                    </button>
+                    <button type="button"
+                            id="refresh-tree"
+                            class="button button--icon"
+                            title="Read the application again"
+                            data-test-id="refresh-tree-button"
+                            aria-label="Refresh tree">
+                        <span class="button__icon" data-icon="refresh"></span>
+                    </button>
+                </div>
+                <p id="tree-hint" class="section-hint" data-test-id="tree-hint"></p>
+                <div id="element-tree"
+                     class="element-tree"
+                     data-test-id="element-tree"
+                     aria-label="Controls"
+                     role="tree"
+                     tabindex="0"></div>
+            </section>
+            <div id="left-splitter"
+                 class="splitter"
+                 data-test-id="left-splitter"
+                 aria-label="Resize the tree"
+                 aria-orientation="vertical"
+                 role="separator"
+                 tabindex="0"></div>
+            <section class="workspace__pane" aria-label="Screen">
+                <div class="pane-header">
+                    <h2 class="section-title">Screen</h2>
+                    <p id="screen-caption" class="section-hint"></p>
+                    <button type="button"
+                            id="refresh-screen"
+                            class="button"
+                            title="Capture the current window again"
+                            data-test-id="refresh-screen-button">
+                        <span class="button__icon" data-icon="refresh"></span>
+                        <span>Screenshot</span>
+                    </button>
+                </div>
+                <div class="screen-canvas" data-test-id="screen-canvas">
+                    <div id="screen-stage" class="screen-canvas__stage" hidden>
+                        <img id="screen-image"
+                             class="screen-canvas__image"
+                             data-test-id="screen-image"
+                             alt="The current window of the application"></img>
+                        <div id="screen-frames" aria-hidden="true"></div>
+                    </div>
+                </div>
+            </section>
+            <div id="right-splitter"
+                 class="splitter"
+                 data-test-id="right-splitter"
+                 aria-label="Resize the details"
+                 aria-orientation="vertical"
+                 role="separator"
+                 tabindex="0"></div>
+            <section class="workspace__pane" aria-label="Details">
+                <div class="pane-header">
+                    <h2 id="details-header" class="details__header" data-test-id="details-header"></h2>
+                    <button type="button"
+                            id="copy-id"
+                            class="button"
+                            title="Copy the path of the control"
+                            data-test-id="copy-id-button">
+                        <span class="button__icon" data-icon="copy"></span>
+                        <span>Copy id</span>
+                    </button>
+                </div>
+                <p id="details-id" class="details__id" data-test-id="details-id"></p>
+                <div class="tabs" role="tablist">
+                    <button type="button"
+                            id="properties-tab"
+                            class="tabs__tab"
+                            data-test-id="properties-tab"
+                            aria-controls="properties-panel"
+                            aria-selected="true"
+                            role="tab"
+                            tabindex="0">Properties</button>
+                    <button type="button"
+                            id="locators-tab"
+                            class="tabs__tab"
+                            data-test-id="locators-tab"
+                            aria-controls="locators-panel"
+                            aria-selected="false"
+                            role="tab"
+                            tabindex="-1">Locators</button>
+                    <button type="button"
+                            id="actions-tab"
+                            class="tabs__tab"
+                            data-test-id="actions-tab"
+                            aria-controls="actions-panel"
+                            aria-selected="false"
+                            role="tab"
+                            tabindex="-1">Actions</button>
+                    <button type="button"
+                            id="advanced-tab"
+                            class="tabs__tab"
+                            data-test-id="advanced-tab"
+                            aria-controls="advanced-panel"
+                            aria-selected="false"
+                            role="tab"
+                            tabindex="-1">Advanced</button>
+                </div>
+                <section id="properties-panel"
+                         class="tabs__panel"
+                         data-test-id="properties-panel"
+                         aria-labelledby="properties-tab"
+                         role="tabpanel">
+                    <div class="field">
+                        <label class="field__label" for="property-filter">Filter</label>
+                        <div class="field__row">
+                            <input type="text"
+                                   id="property-filter"
+                                   class="input"
+                                   data-test-id="property-filter-input"
+                                   placeholder="Name or value"
+                                   spellcheck="false">
+                        </div>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox"
+                               id="show-all"
+                               class="switch__input"
+                               data-test-id="show-all-switch"
+                               role="switch">
+                        <span class="switch__track"></span>
+                        <span class="switch__text">
+                            <span class="switch__label">Show all</span>
+                            <span class="switch__hint">
+                                Every attribute that a locator can use, not only the usual ones.
+                            </span>
+                        </span>
+                    </label>
+                    <table class="property-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Name</th>
+                                <th scope="col">Value</th>
+                            </tr>
+                        </thead>
+                        <tbody id="property-rows" data-test-id="property-rows"></tbody>
+                    </table>
+                </section>
+                <section id="locators-panel"
+                         class="tabs__panel"
+                         data-test-id="locators-panel"
+                         aria-labelledby="locators-tab"
+                         hidden
+                         role="tabpanel">
+                    <h2 class="section-title">Generated locators</h2>
+                    <p id="locator-hint" class="section-hint"></p>
+                    <div id="locator-list" data-test-id="locator-list"></div>
+                    <h2 class="section-title">Test a locator</h2>
+                    <p class="section-hint">
+                        Runs a locator exactly as the driver does and frames every match. Live inspection pauses meanwhile.
+                    </p>
+                    <form id="locator-form">
+                        <div class="field-group field-group--narrow">
+                            <div class="field">
+                                <label class="field__label" for="test-strategy">Strategy</label>
+                                <div class="field__row">
+                                    <select id="test-strategy" class="input" data-test-id="test-strategy-select">
+                                        
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label class="field__label" for="test-value">Value</label>
+                                <div class="field__row">
+                                    <input type="text"
+                                           id="test-value"
+                                           class="input input--code"
+                                           data-test-id="test-value-input"
+                                           spellcheck="false">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="button-row">
+                            <button type="submit"
+                                    id="find-locator"
+                                    class="button button--primary"
+                                    title="Frame every match"
+                                    data-test-id="find-locator-button">
+                                <span class="button__icon" data-icon="search"></span>
+                                <span>Find</span>
+                            </button>
+                            <button type="button"
+                                    id="clear-matches"
+                                    class="button"
+                                    title="Remove the frames of the matches"
+                                    data-test-id="clear-matches-button">Clear</button>
+                            <p id="test-result"
+                               class="details__result"
+                               data-test-id="locator-test-result"
+                               role="status"></p>
+                        </div>
+                    </form>
+                </section>
+                <section id="actions-panel"
+                         class="tabs__panel"
+                         data-test-id="actions-panel"
+                         aria-labelledby="actions-tab"
+                         hidden
+                         role="tabpanel">
+                    <h2 class="section-title">Quick actions</h2>
+                    <p class="section-hint">
+                        The driver's interactions for this kind of control, run on the selection.
+                    </p>
+                    <div id="action-list" class="button-row" data-test-id="action-list"></div>
+                    <div class="field">
+                        <label class="field__label" for="action-text">Text</label>
+                        <div class="field__row">
+                            <input type="text"
+                                   id="action-text"
+                                   class="input"
+                                   data-test-id="action-text-input"
+                                   spellcheck="false">
+                        </div>
+                        <p class="field__hint">For typing, and for the entry to select.</p>
+                    </div>
+                </section>
+                <section id="advanced-panel"
+                         class="tabs__panel"
+                         data-test-id="advanced-panel"
+                         aria-labelledby="advanced-tab"
+                         hidden
+                         role="tabpanel">
+                    <h2 class="section-title">Keyboard</h2>
+                    <p class="section-hint">
+                        Goes to the selected control, also while the application is in the background.
+                    </p>
+                    <div class="field">
+                        <label class="field__label" for="key">Key</label>
+                        <div class="field__row">
+                            <select id="key" class="input" data-test-id="key-select"></select>
+                            <button type="button"
+                                    id="send-key"
+                                    class="button"
+                                    data-test-id="send-key-button">Send key</button>
+                        </div>
+                    </div>
+                    <h2 class="section-title">Window</h2>
+                    <p class="section-hint">Acts on the window that contains the selection.</p>
+                    <div class="field">
+                        <label class="field__label" for="menu-path">Menu item</label>
+                        <div class="field__row">
+                            <input type="text"
+                                   id="menu-path"
+                                   class="input"
+                                   data-test-id="menu-path-input"
+                                   placeholder="File &gt; Export &gt; PDF"
+                                   spellcheck="false">
+                            <button type="button"
+                                    id="invoke-menu"
+                                    class="button"
+                                    data-test-id="invoke-menu-button">Choose</button>
+                        </div>
+                    </div>
+                    <div class="button-row">
+                        <button type="button"
+                                id="switch-window"
+                                class="button"
+                                title="Make it the current window, which the screenshot shows"
+                                data-test-id="switch-window-button">Bring to front</button>
+                        <button type="button"
+                                id="maximize-window"
+                                class="button"
+                                title="Maximize the window"
+                                data-test-id="maximize-window-button">Maximize</button>
+                    </div>
+                    <h2 class="section-title">Invoke member</h2>
+                    <p class="section-hint">
+                        Calls a method, or reads or writes a property of the selection. The driver allows a fixed list of members.
+                    </p>
+                    <div class="field-group field-group--narrow">
+                        <div class="field">
+                            <label class="field__label" for="member-kind">Kind</label>
+                            <div class="field__row">
+                                <select id="member-kind" class="input" data-test-id="member-kind-select"></select>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label class="field__label" for="member-name">Member</label>
+                            <div class="field__row">
+                                <input type="text"
+                                       id="member-name"
+                                       class="input input--code"
+                                       data-test-id="member-name-input"
+                                       placeholder="getRowCount"
+                                       spellcheck="false">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="member-arguments">Arguments</label>
+                        <div class="field__row">
+                            <input type="text"
+                                   id="member-arguments"
+                                   class="input input--code"
+                                   data-test-id="member-arguments-input"
+                                   placeholder="&quot;text&quot;, 42, true"
+                                   spellcheck="false">
+                            <button type="button"
+                                    id="invoke-member"
+                                    class="button button--primary"
+                                    data-test-id="invoke-member-button">Invoke</button>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="member-result">Result</label>
+                        <div class="field__row">
+                            <textarea id="member-result"
+                                      class="input input--area input--code"
+                                      data-test-id="member-result-input"
+                                      readonly
+                                      rows="3"
+                                      spellcheck="false"></textarea>
+                        </div>
+                    </div>
+                </section>
+            </section>
+        </main>
+        <footer class="status-bar">
+            <p id="status-text"
+               class="status-bar__text"
+               data-test-id="status-text"
+               role="status"></p>
+        </footer>
+        <dialog id="session-dialog"
+                class="session-dialog"
+                data-test-id="create-session-dialog"
+                aria-label="Create driver session">
+            <div class="tabs session-dialog__tabs" role="tablist">
+                <button type="button"
+                        id="new-session-tab"
+                        class="tabs__tab"
+                        data-test-id="new-session-tab"
+                        aria-controls="new-session-panel"
+                        aria-selected="true"
+                        role="tab"
+                        tabindex="0">New session</button>
+                <button type="button"
+                        id="open-session-tab"
+                        class="tabs__tab"
+                        data-test-id="open-session-tab"
+                        aria-controls="open-session-panel"
+                        aria-selected="false"
+                        role="tab"
+                        tabindex="-1">Attach to open session</button>
+            </div>
+            <section id="new-session-panel"
+                     class="tabs__panel"
+                     data-test-id="new-session-panel"
+                     aria-labelledby="new-session-tab"
+                     role="tabpanel">
+                <div class="field">
+                    <label class="field__label" for="driver-url">Driver URL</label>
+                    <div class="field__row">
+                        <input type="text"
+                               id="driver-url"
+                               class="input"
+                               data-test-id="driver-url-input"
+                               spellcheck="false">
+                    </div>
+                    <p class="field__hint">
+                        Address of the Swing driver server, such as http://localhost:5557/wd/hub.
+                    </p>
+                </div>
+                <div class="field-group">
+                    <div class="field">
+                        <label class="field__label" for="saved-set">Saved set</label>
+                        <div class="field__row">
+                            <select id="saved-set" class="input" data-test-id="saved-set-select"></select>
+                        </div>
+                        <p class="field__hint">Loads a saved driver address and capabilities.</p>
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="set-name">Set name</label>
+                        <div class="field__row">
+                            <input type="text"
+                                   id="set-name"
+                                   class="input"
+                                   data-test-id="set-name-input"
+                                   spellcheck="false">
+                            <button type="button"
+                                    id="save-set"
+                                    class="button"
+                                    data-test-id="save-set-button">Save</button>
+                            <button type="button"
+                                    id="rename-set"
+                                    class="button"
+                                    data-test-id="rename-set-button">Rename</button>
+                            <button type="button"
+                                    id="delete-set"
+                                    class="button"
+                                    data-test-id="delete-set-button">Delete</button>
+                        </div>
+                        <p class="field__hint">The name Save and Rename use.</p>
+                    </div>
+                </div>
+                <div class="session-dialog__columns">
+                    <div>
+                        <h2 class="section-title">Start an application</h2>
+                        <div class="field">
+                            <label class="field__label" for="form-app">Application</label>
+                            <div class="field__row">
+                                <input type="text"
+                                       id="form-app"
+                                       class="input"
+                                       data-test-id="form-app-input"
+                                       spellcheck="false">
+                            </div>
+                            <p class="field__hint">A jar file, or a program that starts Java.</p>
+                        </div>
+                        <div class="field">
+                            <label class="field__label" for="form-arguments">Arguments</label>
+                            <div class="field__row">
+                                <input type="text"
+                                       id="form-arguments"
+                                       class="input"
+                                       data-test-id="form-arguments-input"
+                                       spellcheck="false">
+                            </div>
+                            <p class="field__hint">
+                                Separated by spaces. Put quotes around one that contains a space.
+                            </p>
+                        </div>
+                        <div class="field-group">
+                            <div class="field">
+                                <label class="field__label" for="form-javaPath">Java</label>
+                                <div class="field__row">
+                                    <input type="text"
+                                           id="form-javaPath"
+                                           class="input"
+                                           data-test-id="form-javaPath-input"
+                                           spellcheck="false">
+                                </div>
+                                <p class="field__hint">The java program. Empty takes the default.</p>
+                            </div>
+                            <div class="field">
+                                <label class="field__label" for="form-javaArguments">Java arguments</label>
+                                <div class="field__row">
+                                    <input type="text"
+                                           id="form-javaArguments"
+                                           class="input"
+                                           data-test-id="form-javaArguments-input"
+                                           spellcheck="false">
+                                </div>
+                                <p class="field__hint">Such as -Xmx512m, or -cp and a class.</p>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label class="field__label" for="form-workingDirectory">Working folder</label>
+                            <div class="field__row">
+                                <input type="text"
+                                       id="form-workingDirectory"
+                                       class="input"
+                                       data-test-id="form-workingDirectory-input"
+                                       spellcheck="false">
+                            </div>
+                            <p class="field__hint">The folder the application starts in.</p>
+                        </div>
+                        <h2 class="section-title">Or attach to a running one</h2>
+                        <div class="field-group">
+                            <div class="field">
+                                <label class="field__label" for="form-processId">Process</label>
+                                <div class="field__row">
+                                    <input type="text"
+                                           id="form-processId"
+                                           class="input"
+                                           data-test-id="form-processId-input"
+                                           spellcheck="false">
+                                </div>
+                                <p class="field__hint">The process number.</p>
+                            </div>
+                            <div class="field">
+                                <label class="field__label" for="form-mainClass">Main class</label>
+                                <div class="field__row">
+                                    <input type="text"
+                                           id="form-mainClass"
+                                           class="input"
+                                           data-test-id="form-mainClass-input"
+                                           spellcheck="false">
+                                </div>
+                                <p class="field__hint">The class that Java started.</p>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label class="field__label" for="form-windowTitle">Window title</label>
+                            <div class="field__row">
+                                <input type="text"
+                                       id="form-windowTitle"
+                                       class="input"
+                                       data-test-id="form-windowTitle-input"
+                                       spellcheck="false">
+                            </div>
+                            <p class="field__hint">
+                                The title of an open window. Works when the driver runs on Windows.
+                            </p>
+                        </div>
+                        <div class="field">
+                            <label class="field__label" for="fill-application">Fill in from this computer</label>
+                            <div class="field__row">
+                                <select id="fill-application" class="input" data-test-id="fill-application-select">
+                                    
+                                </select>
+                                <button type="button"
+                                        id="fill-form"
+                                        class="button"
+                                        data-test-id="fill-form-button">Use</button>
+                            </div>
+                            <p class="field__hint">Copies the process of an application that runs here.</p>
+                        </div>
+                    </div>
+                    <div class="session-dialog__json">
+                        <h2 class="section-title">Capabilities</h2>
+                        <div class="field field--grow">
+                            <label class="field__label" for="capabilities">JSON</label>
+                            <div class="field__row">
+                                <textarea id="capabilities"
+                                          class="input input--area input--code"
+                                          data-test-id="capabilities-input"
+                                          rows="24"
+                                          spellcheck="false"></textarea>
+                            </div>
+                        </div>
+                        <p id="capabilities-error"
+                           class="session-dialog__error"
+                           data-test-id="capabilities-error"
+                           role="alert"></p>
+                        <div class="button-row">
+                            <button type="button"
+                                    id="format-json"
+                                    class="button"
+                                    data-test-id="format-json-button">Format</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <section id="open-session-panel"
+                     class="tabs__panel"
+                     data-test-id="open-session-panel"
+                     aria-labelledby="open-session-tab"
+                     hidden
+                     role="tabpanel">
+                <div class="field">
+                    <label class="field__label" for="open-driver-url">Driver URL</label>
+                    <div class="field__row">
+                        <input type="text"
+                               id="open-driver-url"
+                               class="input"
+                               data-test-id="open-driver-url-input"
+                               spellcheck="false">
+                    </div>
+                    <p class="field__hint">Address of the Swing driver server that owns the session.</p>
+                </div>
+                <div class="field">
+                    <label class="field__label" for="open-session-id">Session</label>
+                    <div class="field__row">
+                        <select id="open-session-id" class="input" data-test-id="open-session-id-select"></select>
+                        <button type="button"
+                                id="refresh-sessions"
+                                class="button"
+                                data-test-id="refresh-sessions-button">
+                            <span class="button__icon" data-icon="refresh"></span>
+                            <span>Refresh</span>
+                        </button>
+                    </div>
+                    <p class="field__hint">The driver lists its open sessions. Refresh reads them again.</p>
+                </div>
+                <p class="section-hint">A session you attach to stays open when you leave it.</p>
+            </section>
+            <footer class="session-dialog__footer">
+                <p id="session-status"
+                   class="session-dialog__status"
+                   data-test-id="session-status"
+                   role="status"></p>
+                <button type="button"
+                        id="cancel-session"
+                        class="button"
+                        data-test-id="cancel-session-button">Cancel</button>
+                <button type="button"
+                        id="submit-session"
+                        class="button button--primary"
+                        data-test-id="submit-session-button">Create session</button>
+            </footer>
+        </dialog>
+    </body>
+</html>

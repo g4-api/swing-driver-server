@@ -1,0 +1,192 @@
+/* Hidden parts take no space, whatever display their own class sets. */
+[hidden] {
+    display: none !important;
+}
+
+.button {
+    align-items: center;
+    display: inline-flex;
+    flex: none;
+    font-size: 13px;
+    gap: 8px;
+    height: 32px;
+    justify-content: center;
+    padding: 0 14px;
+    white-space: nowrap;
+}
+
+.button--icon {
+    padding: 0;
+    width: 32px;
+}
+
+.button__icon {
+    display: inline-flex;
+}
+
+.button-row {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.field {
+    margin-bottom: 14px;
+    min-width: 0;
+}
+
+.field-group {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: 1fr 1fr;
+}
+
+.field-group--narrow {
+    grid-template-columns: 150px 1fr;
+}
+
+.field__hint {
+    font-size: 12px;
+    line-height: 1.4;
+    margin: 4px 0 0;
+}
+
+.field__label {
+    display: block;
+    font-size: 12px;
+    margin-bottom: 5px;
+}
+
+.field__row {
+    display: flex;
+    gap: 8px;
+}
+
+.icon {
+    height: 16px;
+    width: 16px;
+}
+
+.input {
+    box-sizing: border-box;
+    flex: 1;
+    font-size: 13px;
+    height: 32px;
+    min-width: 0;
+    padding: 0 10px;
+    width: 100%;
+}
+
+.input--area {
+    height: auto;
+    line-height: 1.5;
+    padding: 8px 10px;
+    resize: vertical;
+}
+
+.pane-header {
+    align-items: center;
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.pane-header .section-hint {
+    flex: 1;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pane-header .section-title {
+    margin: 0;
+}
+
+.pane-header .section-title:not(:has(+ .section-hint)) {
+    flex: 1;
+}
+
+.section-hint {
+    font-size: 12px;
+    line-height: 1.45;
+    margin: 0 0 12px;
+}
+
+.section-title {
+    font-size: 14px;
+    margin: 20px 0 6px;
+}
+
+.switch {
+    align-items: center;
+    display: inline-flex;
+    gap: 10px;
+    margin-bottom: 14px;
+    position: relative;
+}
+
+.switch__hint,
+.switch__label {
+    display: block;
+}
+
+.switch__hint {
+    font-size: 11px;
+}
+
+.switch__input {
+    height: 100%;
+    inset: 0;
+    margin: 0;
+    position: absolute;
+    width: 100%;
+}
+
+.switch__label {
+    font-size: 13px;
+}
+
+.switch__track {
+    box-sizing: border-box;
+    flex: none;
+    height: 18px;
+    padding: 3px;
+    width: 34px;
+}
+
+.switch__track::before {
+    content: "";
+    display: block;
+    height: 12px;
+    width: 12px;
+}
+
+.switch__input:checked + .switch__track::before {
+    transform: translateX(16px);
+}
+
+.tabs {
+    display: flex;
+    flex: none;
+    gap: 4px;
+    margin-bottom: 14px;
+}
+
+.tabs__panel {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 0 8px 8px 0;
+}
+
+.tabs__panel > .section-title:first-child {
+    margin-top: 0;
+}
+
+.tabs__tab {
+    font-size: 13px;
+    padding: 8px 12px;
+}

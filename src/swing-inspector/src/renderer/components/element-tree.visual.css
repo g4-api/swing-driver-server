@@ -1,0 +1,34 @@
+.element-tree {
+    background: var(--element-tree-background);
+    border: var(--element-tree-border);
+    font-family: var(--element-tree-font);
+}
+
+.element-tree:focus-visible {
+    outline: var(--element-tree-focus-outline);
+}
+
+.element-tree__name {
+    color: var(--element-tree-name);
+}
+
+.element-tree__row {
+    cursor: default;
+}
+
+.element-tree__row:hover {
+    background: var(--element-tree-row-hover);
+}
+
+.element-tree__row[aria-selected="true"] {
+    background: var(--element-tree-row-selected);
+}
+
+.element-tree__text,
+.element-tree__toggle {
+    color: var(--element-tree-text);
+}
+
+.element-tree__type {
+    color: var(--element-tree-type);
+}

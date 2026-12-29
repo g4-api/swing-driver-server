@@ -1,0 +1,26 @@
+/* The buttons, fields, switches and tabs that every part of the window shares. */
+:root {
+    --controls-background: var(--theme-background-top);
+    --controls-background-hover: var(--theme-background-hover);
+    --controls-border: 1px solid var(--theme-border-strong);
+    --controls-border-hover: var(--theme-text-subtle);
+    --controls-divider: 1px solid var(--theme-border);
+    --controls-focus-outline: 2px solid var(--theme-accent);
+    --controls-font-code: var(--theme-font-code);
+    --controls-font-heading: var(--theme-font-display);
+    --controls-font-text: var(--theme-font-text);
+    --controls-hint: var(--theme-text-subtle);
+    --controls-input-background: var(--theme-background);
+    --controls-label: var(--theme-text-muted);
+    --controls-primary-active: var(--theme-accent-active);
+    --controls-primary-background: var(--theme-accent);
+    --controls-primary-hover: var(--theme-accent-hover);
+    --controls-primary-text: var(--theme-text-inverse);
+    --controls-scrollbar: var(--theme-border-strong);
+    --controls-switch-off: var(--theme-border-strong);
+    --controls-switch-on: var(--theme-accent);
+    --controls-switch-thumb: var(--theme-text);
+    --controls-tab-selected: var(--theme-accent);
+    --controls-text: var(--theme-text);
+    --controls-transition: 120ms ease-out;
+}

@@ -50,19 +50,20 @@ jobs:
       buildVersion: ${{ needs.new-version.outputs.buildVersion }}
 
     steps:
-    # Step to download the packages
+    # Step to download the packages of every system
     - name: Download Packages
       uses: actions/download-artifact@v8
       with:
-        name: packages
+        pattern: packages-*
         path: packages
+        merge-multiple: true
 
     # Step to create a GitHub release and tag
     # The -preview suffix keeps preview tags apart from production tags, because each workflow has its own run number.
     - name: Create GitHub Release & Tag v${{ env.buildVersion }}-preview
       uses: softprops/action-gh-release@v3
       with:
-        files: packages/*.zip
+        files: packages/*
         fail_on_unmatched_files: true
         tag_name: v${{ env.buildVersion }}-preview
         target_commitish: ${{ github.sha }}

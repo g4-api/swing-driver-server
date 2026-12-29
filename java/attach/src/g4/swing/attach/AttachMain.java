@@ -43,9 +43,13 @@ public final class AttachMain {
         }
     }
 
-    /** Writes one line per JVM: the process and its main class or jar with arguments, in Base64 for any alphabet. */
+    /** Writes one line per JVM except this one: the process and its main class or jar with arguments, in Base64 for any alphabet. */
     private static void writeList() {
         for (VirtualMachineDescriptor machine : VirtualMachine.list()) {
+            if (machine.displayName().startsWith(AttachMain.class.getName())) {
+                continue;
+            }
+
             byte[] name = machine.displayName().getBytes(StandardCharsets.UTF_8);
             System.out.println(machine.id() + "\t" + Base64.getEncoder().encodeToString(name));
         }

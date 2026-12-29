@@ -1,0 +1,10 @@
+/* The screenshot and the frames over it. */
+:root {
+    --screen-canvas-background: var(--theme-background-raised);
+    --screen-canvas-border: 1px solid var(--theme-border);
+    --screen-canvas-font: var(--theme-font-code);
+    --screen-canvas-frame-width: 2px;
+    --screen-canvas-match: var(--theme-match);
+    --screen-canvas-selection: var(--theme-selection);
+    --screen-canvas-tag-text: var(--theme-text-tag);
+}

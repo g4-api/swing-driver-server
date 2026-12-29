@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 
+using Swing.DriverServer.Models;
+
 namespace Swing.DriverServer.UnitTests.Support;
 
 /// <summary>
@@ -107,6 +109,17 @@ internal sealed class FixtureProcess : IDisposable
         await fixture.WaitForLineAsync("fixture started");
 
         return fixture;
+    }
+
+    /// <summary>
+    /// Creates the options that attach to this application: by title on Windows, and by process elsewhere.
+    /// </summary>
+    /// <returns>The options.</returns>
+    public SwingAttachOptionsModel NewAttachOptions()
+    {
+        return OperatingSystem.IsWindows()
+            ? new SwingAttachOptionsModel { WindowTitle = Title }
+            : new SwingAttachOptionsModel { ProcessId = ProcessId };
     }
 
     /// <summary>

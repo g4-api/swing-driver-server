@@ -158,6 +158,51 @@ public class ControlsRepository(SessionsRepository sessions, WindowsRepository w
     }
 
     /// <summary>
+    /// Finds the control or the item under the mouse, on the computer of the application.
+    /// </summary>
+    /// <param name="session">The session.</param>
+    /// <param name="cancellationToken">Stops the wait.</param>
+    /// <returns>The control.</returns>
+    /// <exception cref="SwingDriverException">The mouse is not over a window of the application.</exception>
+    public async Task<SwingNodeModel> GetElementAtPointerAsync(
+        string session,
+        CancellationToken cancellationToken
+    )
+    {
+        var node = await InvokeAsync<SwingNodeModel>(
+            session,
+            SwingAgentMethods.GetElementAtPointer,
+            parameters: null,
+            cancellationToken
+        ).ConfigureAwait(false);
+
+        return node ?? throw new SwingDriverException(
+            WebDriverErrorCodes.NoSuchElement,
+            errorKind: null,
+            message: "The mouse is not over a window of the application."
+        );
+    }
+
+    /// <summary>
+    /// Returns the screens of the computer of the application in the coordinates of Java.
+    /// </summary>
+    /// <param name="session">The session.</param>
+    /// <param name="cancellationToken">Stops the wait.</param>
+    /// <returns>The place and size of every screen, the main one first.</returns>
+    public async Task<IReadOnlyList<RectangleModel>> GetScreensAsync(
+        string session,
+        CancellationToken cancellationToken
+    )
+    {
+        return await InvokeAsync<RectangleModel[]>(
+            session,
+            SwingAgentMethods.GetScreens,
+            parameters: null,
+            cancellationToken
+        ).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Opens the context menu of a control and chooses an item, in one step.
     /// </summary>
     /// <remarks>

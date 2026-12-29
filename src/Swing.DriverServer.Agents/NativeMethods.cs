@@ -2,12 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 
 namespace Swing.DriverServer.Agents;
 
 /// <summary>
 /// Reads windows and processes through the Windows API.
 /// </summary>
+[SupportedOSPlatform("windows")]
 internal static partial class NativeMethods
 {
     #region *** Constants    ***

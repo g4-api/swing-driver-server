@@ -1,0 +1,8 @@
+/* The frames on the desktop. They look like the ones on the screenshot. */
+:root {
+    --overlay-font: var(--theme-font-code);
+    --overlay-frame-width: 2px;
+    --overlay-match: var(--theme-match);
+    --overlay-selection: var(--theme-selection);
+    --overlay-tag-text: var(--theme-text-tag);
+}

@@ -2,7 +2,6 @@
 
 	<PropertyGroup>
 		<!-- Assembly -->
-		<TargetFramework>net10.0-windows</TargetFramework>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 	</PropertyGroup>
 

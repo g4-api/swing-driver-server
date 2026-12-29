@@ -91,6 +91,8 @@ The locator body has two members. The [README](../README.md#find-controls) lists
 | `POST` | `/session/{s}/swing/element/{e}/item` | Finds an entry of a list or a combo box, or a tab, by its text or its position. |
 | `POST` | `/session/{s}/swing/element/{e}/node` | Finds a node of a tree by the texts that lead to it, and opens the folders above it. |
 | `POST` | `/session/{s}/swing/element/at` | Finds the control or the item at a place of the screen. |
+| `GET` | `/session/{s}/swing/element/pointer` | Finds the control or the item under the mouse. |
+| `GET` | `/session/{s}/swing/screens` | Lists the place and size of every screen, the main one first. |
 | `POST` | `/session/{s}/swing/element/{e}/contextmenu` | Opens the context menu of a control and chooses an item, in one step. |
 | `POST` | `/session/{s}/swing/element/{e}/menu` | Chooses an item below a menu, a menu bar or an internal frame. |
 | `POST` | `/session/{s}/swing/element/{e}/call` | Calls an allowed method of a control. |

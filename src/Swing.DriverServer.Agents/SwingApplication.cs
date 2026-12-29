@@ -79,7 +79,7 @@ internal sealed class SwingApplication(ISwingAgent agent, Process process) : ISw
         }
         catch (Exception e) when (e is InvalidOperationException or Win32Exception or TimeoutException)
         {
-            // Windows still cleans up, or does not let us watch the process. Neither may fail the end of a session.
+            // The system still cleans up, or does not let us watch the process. Neither may fail the end of a session.
         }
     }
 

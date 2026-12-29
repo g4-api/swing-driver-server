@@ -18,7 +18,6 @@ using Swing.DriverServer.UnitTests.Support;
 namespace Swing.DriverServer.UnitTests;
 
 [TestClass]
-[OSCondition(OperatingSystems.Windows)]
 [TestCategory("SwingLive")]
 public class SwingDriverLiveTests
 {
@@ -167,7 +166,7 @@ public class SwingDriverLiveTests
         );
     }
 
-    [TestMethod(DisplayName = "Verify that a session attaches by title, and that ending it leaves the application open.")]
+    [TestMethod(DisplayName = "Verify that a session attaches, and that ending it leaves the application open.")]
     #region *** Data Set ***
     [DataRow("8-x86")]
     [DataRow("25-x64")]
@@ -176,7 +175,7 @@ public class SwingDriverLiveTests
     {
         // Arrange: open the application as a user does.
         using var fixture = await FixtureProcess.StartAsync(JavaTestEnvironment.GetJavaPath(version));
-        var capabilities = NewCapabilities(new { attach = new { windowTitle = fixture.Title } });
+        var capabilities = NewCapabilities(new { attach = fixture.NewAttachOptions() });
 
         // Act: attach, click a button and end the session.
         var created = await SendAsync(HttpMethod.Post, "/session", capabilities);
@@ -197,14 +196,14 @@ public class SwingDriverLiveTests
     #region *** Data Set ***
     [DataRow("a.jar", "Orders", WebDriverErrorCodes.InvalidArgument)]
     [DataRow(null, null, WebDriverErrorCodes.InvalidArgument)]
-    [DataRow(null, "no such window", WebDriverErrorCodes.SessionNotCreated)]
+    [DataRow(null, "no such class", WebDriverErrorCodes.SessionNotCreated)]
     #endregion
-    public async Task NewSessionInvalidTest(string app, string windowTitle, string expected)
+    public async Task NewSessionInvalidTest(string app, string mainClass, string expected)
     {
         // Arrange: name an application to start, one to attach to, both or none.
-        var attach = windowTitle is null
+        var attach = mainClass is null
             ? null
-            : new SwingAttachOptionsModel { WindowTitle = windowTitle };
+            : new SwingAttachOptionsModel { MainClass = mainClass };
         var options = new Dictionary<string, object>
         {
             ["app"] = app,

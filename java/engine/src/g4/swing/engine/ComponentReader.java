@@ -5,6 +5,8 @@ import java.awt.Checkbox;
 import java.awt.Component;
 import java.awt.Dialog;
 import java.awt.Frame;
+import java.awt.GraphicsDevice;
+import java.awt.GraphicsEnvironment;
 import java.awt.KeyboardFocusManager;
 import java.awt.Label;
 import java.awt.Point;
@@ -60,20 +62,26 @@ final class ComponentReader {
             : ComponentTree.getWindow(registry.resolve(windowReference));
         Window window = ComponentTree.getWindowAt(point, preferred);
 
-        if (window == null) {
-            return null;
+        return window == null
+            ? null
+            : readElementAt(window, new Point(point.x - window.getX(), point.y - window.getY()));
+    }
+
+    /**
+     * Reads the deepest control or item under the mouse, or returns null when no window of the application is there.
+     *
+     * <p>The window system answers, so a window of another program in front counts, and no scaling has to be known.</p>
+     */
+    Map<String, Object> readElementAtPointer() {
+        for (Window window : ComponentTree.getWindows()) {
+            Point point = window.getMousePosition(true);
+
+            if (point != null) {
+                return readElementAt(window, point);
+            }
         }
 
-        Component component = SwingUtilities.getDeepestComponentAt(
-            window, point.x - window.getX(), point.y - window.getY());
-        component = component == null ? window : component;
-
-        Point location = component.getLocationOnScreen();
-        Item item = Items.getItemAt(component, new Point(point.x - location.x, point.y - location.y));
-
-        return item == null
-            ? read(component, getPath(component))
-            : read(item, registry.getReference(component), getPath(component));
+        return null;
     }
 
     /** Reads an item that was just found. */
@@ -102,6 +110,25 @@ final class ComponentReader {
         return nodes;
     }
 
+    /** Reads the place and size of every screen, the main one first. */
+    List<Object> readScreens() {
+        GraphicsEnvironment environment = GraphicsEnvironment.getLocalGraphicsEnvironment();
+        GraphicsDevice main = environment.getDefaultScreenDevice();
+        List<Object> screens = new ArrayList<>();
+
+        for (GraphicsDevice device : environment.getScreenDevices()) {
+            Rectangle bounds = device.getDefaultConfiguration().getBounds();
+            Map<String, Object> screen = new LinkedHashMap<>();
+            screen.put("x", bounds.x);
+            screen.put("y", bounds.y);
+            screen.put("width", bounds.width);
+            screen.put("height", bounds.height);
+            screens.add(device.equals(main) ? 0 : screens.size(), screen);
+        }
+
+        return screens;
+    }
+
     /** Reads the open windows without their content. */
     List<Object> readWindows() {
         List<Object> nodes = new ArrayList<>();
@@ -111,6 +138,18 @@ final class ComponentReader {
         }
 
         return nodes;
+    }
+
+    /** Reads the deepest control or item at a place of one window. The window itself counts where it is empty. */
+    private Map<String, Object> readElementAt(Window window, Point point) {
+        Component component = SwingUtilities.getDeepestComponentAt(window, point.x, point.y);
+        component = component == null ? window : component;
+
+        Item item = Items.getItemAt(component, SwingUtilities.convertPoint(window, point, component));
+
+        return item == null
+            ? read(component, getPath(component))
+            : read(item, registry.getReference(component), getPath(component));
     }
 
     private Map<String, Object> readBranch(Component component, String path) {

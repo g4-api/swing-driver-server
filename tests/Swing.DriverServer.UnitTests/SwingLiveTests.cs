@@ -15,7 +15,6 @@ using Swing.DriverServer.UnitTests.Support;
 namespace Swing.DriverServer.UnitTests;
 
 [TestClass]
-[OSCondition(OperatingSystems.Windows)]
 [TestCategory("SwingLive")]
 public class SwingLiveTests
 {
@@ -45,9 +44,9 @@ public class SwingLiveTests
         // Arrange: open the application as a user does, without the agent.
         using var fixture = await FixtureProcess.StartAsync(JavaTestEnvironment.GetJavaPath(version));
         var host = new SwingApplicationHost(JavaTestEnvironment.NewSettings());
-        var options = new SwingAttachOptionsModel { WindowTitle = fixture.Title };
+        var options = fixture.NewAttachOptions();
 
-        // Act: attach by the title of the window.
+        // Act: attach to it.
         await using (var application = await ConnectAsync(host, options))
         {
             var agent = application.Agent;
@@ -173,7 +172,10 @@ public class SwingLiveTests
         var application = applications.Single(i => i.ProcessId == fixture.ProcessId);
         Assert.AreEqual(is32Bit, application.Is32Bit);
         Assert.AreEqual(JavaTestEnvironment.FixturePath, application.MainClass);
-        Assert.AreEqual(fixture.Title, application.WindowTitles.Single());
+        string[] expected = OperatingSystem.IsWindows()
+            ? [fixture.Title]
+            : [];
+        Assert.AreSequenceEqual(expected, application.WindowTitles);
     }
 
     [TestMethod(DisplayName = "Verify that a launched jar connects, shows its controls, " +
@@ -274,12 +276,25 @@ public class SwingLiveTests
 
             var title = FixtureProcess.NewTitle();
             var memory = string.Join(' ', JavaTestEnvironment.MemoryArguments);
+            var command = $"\"{javaPath}\" {memory} -jar \"{JavaTestEnvironment.FixturePath}\" \"{title}\"";
             var launcherPath = Path.Combine(directory.FullName, "launcher.cmd");
             await File.WriteAllTextAsync(
                 launcherPath,
-                contents: $"@\"{javaPath}\" {memory} -jar \"{JavaTestEnvironment.FixturePath}\" \"{title}\"\r\n",
+                contents: OperatingSystem.IsWindows()
+                    ? $"@{command}\r\n"
+                    : $"#!/bin/sh\n{command}\n",
                 TestContext.CancellationToken
             );
+
+            // Linux and Mac start a script only when it is marked as a program.
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(
+                    launcherPath,
+                    UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+                );
+            }
+
             var host = new SwingApplicationHost(new SwingAgentSettings { AgentDirectory = directory.FullName });
             int processId;
 

@@ -16,7 +16,6 @@ using Swing.DriverServer.Models;
 namespace Swing.DriverServer.UnitTests;
 
 [TestClass]
-[OSCondition(OperatingSystems.Windows)]
 [TestCategory("SwingAgent")]
 [TestCategory("UnitTest")]
 public class SwingAgentTests

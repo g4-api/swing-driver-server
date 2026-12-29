@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -12,7 +13,8 @@ namespace Swing.DriverServer.UnitTests.Support;
 /// </summary>
 /// <remarks>
 /// The live tests are opt-in: <c>SWING_DRIVER_JDKS</c> names a folder with one JDK each in <c>8-x64</c>,
-/// <c>8-x86</c>, <c>11-x64</c>, <c>17-x64</c>, <c>21-x64</c> and <c>25-x64</c>. A missing one is inconclusive.
+/// <c>8-x86</c>, <c>11-x64</c>, <c>17-x64</c>, <c>21-x64</c> and <c>25-x64</c>. A missing one is inconclusive. On an
+/// ARM computer the folders end with <c>-arm64</c>, and no test needs the 32-bit one outside Windows.
 /// </remarks>
 internal static class JavaTestEnvironment
 {
@@ -74,7 +76,15 @@ internal static class JavaTestEnvironment
             Assert.Inconclusive($"Set {JavaVariable} to run the live tests.");
         }
 
-        var path = Path.Combine(root, version, "bin", "java.exe");
+        // The rows of the tests name the Intel folders; an ARM computer has the same versions under its own name.
+        var isArm = RuntimeInformation.OSArchitecture == Architecture.Arm64;
+        var folderName = isArm
+            ? version.Replace("-x64", "-arm64")
+            : version;
+        var programName = OperatingSystem.IsWindows()
+            ? "java.exe"
+            : "java";
+        var path = Path.Combine(root, folderName, "bin", programName);
 
         if (!File.Exists(path) || !File.Exists(FixturePath))
         {

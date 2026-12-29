@@ -51,7 +51,7 @@ Extract the driver and run `Swing.DriverServer.exe`. It needs no Java of its own
 2. Build the solution with the .NET 10 SDK.
 
     ```powershell
-    dotnet build Swing.slnx
+    dotnet build SwingDriverServer.slnx
     ```
 
 3. Run the driver. The default port is `5557`.
@@ -145,7 +145,7 @@ The settings are in `appsettings.json` next to the program.
 
 | Path | Content |
 | --- | --- |
-| `Swing.slnx` | The solution |
+| `SwingDriverServer.slnx` | The solution |
 | `src/` | The driver, its libraries and the inspector |
 | `tests/` | The tests |
 | `java/` | The agent, the attach helper, the simulator and the test application |
@@ -156,7 +156,7 @@ The settings are in `appsettings.json` next to the program.
 
 ```powershell
 $env:SWING_DRIVER_JDKS = 'C:\jdks'
-dotnet test Swing.slnx
+dotnet test SwingDriverServer.slnx
 ```
 
 The live tests need the JDK folder that [the simulator guide](docs/simulator.md#run-the-tests) describes, and skip

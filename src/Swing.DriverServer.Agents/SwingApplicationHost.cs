@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.Versioning;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -46,6 +47,19 @@ public class SwingApplicationHost(SwingAgentSettings settings) : ISwingApplicati
         CancellationToken cancellationToken
     )
     {
+        ArgumentNullException.ThrowIfNull(argument: options);
+
+        // Only Windows tells the titles without an agent in the application, so refuse instead of finding nothing.
+        if (!OperatingSystem.IsWindows() && !string.IsNullOrWhiteSpace(options.WindowTitle))
+        {
+            const string message = "Attaching by windowTitle works on Windows only. Use processId or mainClass.";
+            throw new SwingDriverException(
+                WebDriverErrorCodes.InvalidArgument,
+                errorKind: null,
+                message
+            );
+        }
+
         // Choose before anything is loaded, so an unclear selection changes no application.
         var applications = await GetApplicationsAsync(cancellationToken).ConfigureAwait(false);
         var application = SwingApplicationSelector.SelectApplication(applications, options);
@@ -91,29 +105,33 @@ public class SwingApplicationHost(SwingAgentSettings settings) : ISwingApplicati
     /// <inheritdoc />
     public async Task<IReadOnlyList<SwingApplicationModel>> GetApplicationsAsync(CancellationToken cancellationToken)
     {
-        // The windows decide which process counts; a JVM without a window has nothing to automate.
-        var windowGroups = NativeMethods
-            .GetVisibleWindows()
-            .Where(i => i.ClassName.StartsWith(WindowClassPrefix, StringComparison.Ordinal))
-            .GroupBy(i => i.ProcessId)
-            .OrderBy(i => i.Key)
-            .ToList();
+        // Other systems do not show from outside which JVM has a window, so every Java program counts there.
+        if (!OperatingSystem.IsWindows())
+        {
+            var programs = await GetMainClassesAsync(cancellationToken).ConfigureAwait(false);
 
-        if (windowGroups.Count == 0)
+            return [.. programs
+                .OrderBy(i => i.Key)
+                .Select(i => new SwingApplicationModel { MainClass = i.Value, ProcessId = i.Key })];
+        }
+
+        // The windows decide which process counts; a JVM without a window has nothing to automate.
+        var applications = GetWindowApplications();
+
+        if (applications.Count == 0)
         {
             return [];
         }
 
+        // Add the names, which only the helper knows.
         var mainClasses = await GetMainClassesAsync(cancellationToken).ConfigureAwait(false);
 
-        return [.. windowGroups
-            .Select(i => new SwingApplicationModel
-            {
-                Is32Bit = Test32BitProcess(i.Key),
-                MainClass = mainClasses.GetValueOrDefault(i.Key),
-                ProcessId = i.Key,
-                WindowTitles = [.. i.Select(window => window.Title).Where(title => title.Length > 0)]
-            })];
+        foreach (var application in applications)
+        {
+            application.MainClass = mainClasses.GetValueOrDefault(application.ProcessId);
+        }
+
+        return applications;
     }
 
     /// <inheritdoc />
@@ -316,6 +334,23 @@ public class SwingApplicationHost(SwingAgentSettings settings) : ISwingApplicati
             : command[..spaceIndex];
     }
 
+    // Finds the processes that show a window of AWT, with everything Windows knows about them.
+    [SupportedOSPlatform("windows")]
+    private static List<SwingApplicationModel> GetWindowApplications()
+    {
+        return [.. NativeMethods
+            .GetVisibleWindows()
+            .Where(i => i.ClassName.StartsWith(WindowClassPrefix, StringComparison.Ordinal))
+            .GroupBy(i => i.ProcessId)
+            .OrderBy(i => i.Key)
+            .Select(i => new SwingApplicationModel
+            {
+                Is32Bit = Test32BitProcess(i.Key),
+                ProcessId = i.Key,
+                WindowTitles = [.. i.Select(window => window.Title).Where(title => title.Length > 0)]
+            })];
+    }
+
     // The folder of the application is what a double click uses, and many applications rely on it.
     private static string GetWorkingDirectory(SwingLaunchOptionsModel options)
     {
@@ -358,7 +393,7 @@ public class SwingApplicationHost(SwingAgentSettings settings) : ISwingApplicati
         return (await output.ConfigureAwait(false), await error.ConfigureAwait(false));
     }
 
-    // Starts the application, or explains which program Windows cannot start.
+    // Starts the application, or explains which program the system cannot start.
     private static Process StartProcess(ProcessStartInfo startInfo)
     {
         try
@@ -376,7 +411,8 @@ public class SwingApplicationHost(SwingAgentSettings settings) : ISwingApplicati
         }
     }
 
-    // Tells the bitness of a process. One that cannot be opened is treated as 64-bit; attaching then explains why.
+    // Tells the bitness of a process on Windows. One that cannot be opened is treated as 64-bit; attaching then explains why.
+    [SupportedOSPlatform("windows")]
     private static bool Test32BitProcess(int processId)
     {
         try

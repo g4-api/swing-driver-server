@@ -76,6 +76,10 @@ final class Commands {
                 return EventThread.call(() -> reader.readElementAt(
                     new Point(getNumber(parameters, "x"), getNumber(parameters, "y")),
                     getText(parameters, "ref", false)), timeout);
+            case "pointer":
+                return EventThread.call(reader::readElementAtPointer, timeout);
+            case "screens":
+                return EventThread.call(reader::readScreens, timeout);
             case "cell":
                 return findCell(parameters, timeout);
             case "item":

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Text.Json;
 using System.Threading.Tasks;
 using System.Xml.Linq;
 using System.Xml.XPath;
@@ -17,7 +18,6 @@ using Swing.DriverServer.UnitTests.Support;
 namespace Swing.DriverServer.UnitTests;
 
 [TestClass]
-[OSCondition(OperatingSystems.Windows)]
 [TestCategory("SwingLive")]
 public class SwingSimulatorTests
 {
@@ -444,6 +444,11 @@ public class SwingSimulatorTests
         await session.SendRequestAsync($"/element/{spinner}/clear");
         await session.SendRequestAsync($"/element/{spinner}/value", new { text = "12\uE007" });
         Assert.AreEqual("12", await session.GetAttributeAsync(spinner, "value"));
+
+        // Assert: the main screen comes first and has a size.
+        var screen = (await session.GetAsync("/swing/screens")).EnumerateArray().First();
+        Assert.IsGreaterThan(0, screen.GetProperty("width").GetInt32());
+        Assert.IsGreaterThan(0, screen.GetProperty("height").GetInt32());
 
         // Assert: a point inside a field finds the field, and one beside the window finds nothing.
         var order = await session.FindAsync("//JTextField[@name='order']");
@@ -1083,5 +1088,10 @@ public class SwingSimulatorTests
 
         // Assert: the click arrived.
         Assert.AreEqual("Button 1 clicks 1", await session.GetStatusAsync());
+
+        // Assert: the application knows the control under the mouse, as the inspector asks for it.
+        var pointed = await session.GetAsync("/swing/element/pointer");
+        var actual = pointed.Deserialize<Dictionary<string, string>>();
+        Assert.AreEqual(pad.Values.Single(), actual.Values.Single());
     }
 }
