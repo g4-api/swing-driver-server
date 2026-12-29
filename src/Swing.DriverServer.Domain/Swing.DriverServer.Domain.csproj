@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<ItemGroup>
+		<PackageReference Include="G4.Xpath.Swing" Version="2026.12.29.16" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Swing.DriverServer.Models\Swing.DriverServer.Models.csproj" />
+	</ItemGroup>
+
+</Project>
