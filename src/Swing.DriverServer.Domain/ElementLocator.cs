@@ -44,7 +44,9 @@ public static partial class ElementLocator
     public static void AssertLocator(LocatorModel locator)
     {
         // Check both parts here, so no request reaches the application for a locator without them.
-        if (string.IsNullOrWhiteSpace(locator?.Using) || string.IsNullOrWhiteSpace(locator.Value))
+        var isIncomplete = string.IsNullOrWhiteSpace(locator?.Using) || string.IsNullOrWhiteSpace(locator.Value);
+
+        if (isIncomplete)
         {
             const string message = "The locator requires both 'using' and 'value'.";
             throw new SwingDriverException(
@@ -109,7 +111,9 @@ public static partial class ElementLocator
         var match = GetCssSelectorPattern().Match(selector);
 
         // Say what is supported, because this is only a small part of CSS.
-        if (!match.Success || selector.Length == 0)
+        var isUnsupported = !match.Success || selector.Length == 0;
+
+        if (isUnsupported)
         {
             var message = $"The CSS selector '{selector}' is not supported. Use #id, Type, [attribute='value'] or "
                 + "Type[attribute='value'].";

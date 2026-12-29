@@ -71,9 +71,10 @@ export function newLocatorCandidates(node) {
  * @returns {object|null} The parent, or null when no parent has a name.
  */
 function findNamedOwner(node) {
+    const testUnnamed = (candidate) => candidate && !getStableName(candidate);
     let owner = node.parent;
 
-    while (owner && !getStableName(owner)) {
+    while (testUnnamed(owner)) {
         owner = owner.parent;
     }
 

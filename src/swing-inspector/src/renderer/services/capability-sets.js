@@ -50,8 +50,9 @@ export function removeCapabilitySet(sets, name) {
 export function renameCapabilitySet(sets, name, newName) {
     const renamed = findCapabilitySet(sets, name);
     const other = findCapabilitySet(sets, newName);
+    const isNameTaken = other && other !== renamed;
 
-    if (other && other !== renamed) {
+    if (isNameTaken) {
         throw new Error(`Another set has the name '${newName.trim()}'.`);
     }
 

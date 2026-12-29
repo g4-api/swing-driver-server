@@ -185,7 +185,9 @@ function showTree() {
 /** Follows the mouse and the keyboard focus until the window closes. */
 async function startCursorLoop() {
     // The next look starts after this one, so a slow application does not collect waiting requests.
-    if (inspector.source !== null && !canvas.isHovered) {
+    const isFollowing = inspector.source !== null && !canvas.isHovered;
+
+    if (isFollowing) {
         await inspector.updateCursor(await bridge.getCursor());
     }
 

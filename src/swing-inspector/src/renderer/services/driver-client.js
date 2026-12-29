@@ -150,7 +150,9 @@ export class DriverClient {
 
     /** Ends the session if this client created it. A joined session stays open. */
     async removeSession() {
-        if (!this.isOwner || this.sessionId === '') {
+        const isNothingToEnd = !this.isOwner || this.sessionId === '';
+
+        if (isNothingToEnd) {
             return;
         }
 
@@ -185,7 +187,9 @@ export class DriverClient {
             return element[ELEMENT_KEY];
         } catch (error) {
             // An empty place is an answer and no failure, because the mouse is mostly somewhere else.
-            if (error instanceof DriverError && error.code === 'no such element') {
+            const isEmptyPlace = error instanceof DriverError && error.code === 'no such element';
+
+            if (isEmptyPlace) {
                 return null;
             }
 
@@ -261,8 +265,9 @@ export class DriverClient {
 function getAddress(driverUrl) {
     const text = driverUrl.trim();
     const isHttp = /^https?:\/\//i.test(text);
+    const isInvalid = !isHttp || !URL.canParse(text);
 
-    if (!isHttp || !URL.canParse(text)) {
+    if (isInvalid) {
         throw new Error(`'${text}' is not an HTTP address, such as ${DEFAULT_DRIVER_URL}.`);
     }
 

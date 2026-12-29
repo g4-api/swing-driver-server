@@ -42,7 +42,9 @@ internal sealed class SwingApplication(ISwingAgent agent, Process process) : ISw
         }
 
         // A launcher can end after it started the JVM, so end the JVM of the agent as well as the started process.
-        if (isRunning && Agent.ProcessId != process.Id)
+        var isOtherProcess = isRunning && Agent.ProcessId != process.Id;
+
+        if (isOtherProcess)
         {
             // A program that starts its own JVM leaves two processes, so end the JVM first and then its starter.
             using var machine = GetProcess(Agent.ProcessId);

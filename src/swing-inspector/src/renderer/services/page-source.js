@@ -147,7 +147,9 @@ function readTag(xml, start) {
     let position = start;
 
     // The name ends at the first separator or at the end of the tag.
-    while (position < xml.length && !`${WHITESPACE}/>`.includes(xml[position])) {
+    const testName = (index) => index < xml.length && !`${WHITESPACE}/>`.includes(xml[index]);
+
+    while (testName(position)) {
         position++;
     }
 
@@ -176,8 +178,9 @@ function readTag(xml, start) {
         const equalsIndex = xml.indexOf('=', position);
         const quote = xml[equalsIndex + 1];
         const valueEnd = xml.indexOf(quote, equalsIndex + 2);
+        const isIncomplete = equalsIndex < 0 || valueEnd < 0;
 
-        if (equalsIndex < 0 || valueEnd < 0) {
+        if (isIncomplete) {
             break;
         }
 
@@ -236,7 +239,9 @@ function readTree(xml) {
         position = xml.indexOf('<', end);
     }
 
-    if (root === null || open.length > 0) {
+    const isIncomplete = root === null || open.length > 0;
+
+    if (isIncomplete) {
         throw new Error(incompleteMessage);
     }
 

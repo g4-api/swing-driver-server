@@ -126,8 +126,9 @@ export class ScreenCanvas {
     updateSize() {
         const { naturalHeight, naturalWidth } = this.image;
         const { clientHeight, clientWidth } = this.stage.parentElement;
+        const isEmpty = this.capture === null || naturalWidth === 0;
 
-        if (this.capture === null || naturalWidth === 0) {
+        if (isEmpty) {
             return;
         }
 

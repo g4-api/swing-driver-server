@@ -31,7 +31,7 @@ public class SwingAgentTests
     [TestMethod(DisplayName = "Verify that a connection with a wrong token is closed and the agent still connects.")]
     public async Task ConnectAgentWrongTokenTest()
     {
-        // Arrange: listen as for a new session and read what the agent would read.
+        // Arrange: listen as for a new session and read what the agent reads.
         using var listener = new SwingAgentListener();
         var (port, token) = ReadConnectionFile(listener.ConnectionFile);
         var connection = listener.ConnectAgentAsync(TestContext.CancellationToken);

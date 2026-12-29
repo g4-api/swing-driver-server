@@ -26,8 +26,9 @@ export function convertToArguments(text) {
  */
 function convertToken(token) {
     const word = token.toLowerCase();
+    const isBoolean = word === 'true' || word === 'false';
 
-    if (word === 'true' || word === 'false') {
+    if (isBoolean) {
         return word === 'true';
     }
 
@@ -69,7 +70,9 @@ function splitTokens(text) {
 
         // A quote may only start a value, or else a typing mistake would change it silently.
         if (isQuote) {
-            if (current.isQuoted || current.text.trim() !== '') {
+            const isStarted = current.isQuoted || current.text.trim() !== '';
+
+            if (isStarted) {
                 throw new Error('A quote can only start an argument.');
             }
 

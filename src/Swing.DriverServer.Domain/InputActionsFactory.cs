@@ -45,7 +45,10 @@ public static class InputActionsFactory
     )
     {
         // Refuse an incomplete request before anything is sent, so no key stays pressed.
-        if (model?.Actions is null || model.Actions.Any(i => i?.Actions is null || i.Actions.Contains(null)))
+        var isIncomplete = model?.Actions is null
+            || model.Actions.Any(i => i?.Actions is null || i.Actions.Contains(null));
+
+        if (isIncomplete)
         {
             throw NewInvalidException("The request has no list of actions.");
         }
@@ -175,7 +178,10 @@ public static class InputActionsFactory
     private static Dictionary<string, object> NewStep(ActionSourceModel source, ActionModel action)
     {
         // Swing knows only the mouse, so touch and pen have to be refused.
-        if (source.Type == "pointer" && source.Parameters?.PointerType is not (null or "mouse"))
+        var isOtherPointer = source.Type == "pointer"
+            && source.Parameters?.PointerType is not (null or "mouse");
+
+        if (isOtherPointer)
         {
             throw NewUnsupportedException($"The pointer '{source.Parameters.PointerType}' is not supported.");
         }

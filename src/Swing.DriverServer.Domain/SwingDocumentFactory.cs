@@ -78,7 +78,7 @@ public static class SwingDocumentFactory
         return element;
     }
 
-    // Replaces what XML forbids, such as control characters, because one of them would break the whole document.
+    // Replaces what XML forbids, such as control characters, because one of them breaks the whole document.
     private static string RemoveInvalidCharacters(string value)
     {
         const char replacement = '\uFFFD';
@@ -99,7 +99,9 @@ public static class SwingDocumentFactory
             var isPairEnd = i > 0 && char.IsSurrogatePair(value, i - 1);
 
             // Replace it by a visible mark, so the length and the place of the rest stay the same.
-            if (!isPairStart && !isPairEnd && !XmlConvert.IsXmlChar(value[i]))
+            var isForbidden = !isPairStart && !isPairEnd && !XmlConvert.IsXmlChar(value[i]);
+
+            if (isForbidden)
             {
                 buffer[i] = replacement;
             }

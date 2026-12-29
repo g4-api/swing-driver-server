@@ -281,7 +281,9 @@ export class InspectorSource {
         }
 
         // Without this check the driver would read the property, because the value is what makes a write.
-        if (kind === 'setProperty' && argumentsList.length !== 1) {
+        const isValueMissing = kind === 'setProperty' && argumentsList.length !== 1;
+
+        if (isValueMissing) {
             throw new Error('Writing a property needs exactly one value.');
         }
 

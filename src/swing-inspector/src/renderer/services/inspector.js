@@ -229,7 +229,9 @@ export class Inspector {
     /** Selects a neighbour of the selection in the tree. */
     moveSelection(direction) {
         return this.invokeCommand(async () => {
-            if (this.source === null || this.state.selectedId === '') {
+            const isNothingSelected = this.source === null || this.state.selectedId === '';
+
+            if (isNothingSelected) {
                 return;
             }
 
@@ -405,8 +407,9 @@ export class Inspector {
      */
     updateCanvas(point) {
         const source = this.source;
+        const isOutside = source === null || point === null;
 
-        if (source === null || point === null) {
+        if (isOutside) {
             return Promise.resolve();
         }
 
@@ -633,7 +636,9 @@ export class Inspector {
         await this.showDesktopFrames();
 
         // Search for locators only when the user stays at the control.
-        if (isDeliberate || this.state.isPaused) {
+        const isStaying = isDeliberate || this.state.isPaused;
+
+        if (isStaying) {
             await this.readLocators(id);
             return;
         }
@@ -644,8 +649,9 @@ export class Inspector {
     /** Selects the control with the keyboard focus when it changed. */
     async selectFocused() {
         const id = await this.source.getFocusedId();
+        const isFocusMoved = id !== null && id !== this.lastFocusId;
 
-        if (id !== null && id !== this.lastFocusId) {
+        if (isFocusMoved) {
             this.lastFocusId = id;
             await this.select(id, true);
         }
@@ -676,8 +682,9 @@ export class Inspector {
         const isDriverError = error instanceof DriverError;
         const isEnded = isDriverError && (ENDED_KINDS.has(error.kind) || error.code === 'invalid session id');
         const source = this.source;
+        const isSourceEnded = isEnded && source !== null;
 
-        if (isEnded && source !== null) {
+        if (isSourceEnded) {
             await this.invokeCommand(() => this.removeSource(source));
 
             // The session can still exist without its application, and nobody else would end it.
