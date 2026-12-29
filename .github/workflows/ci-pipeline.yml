@@ -55,7 +55,6 @@ jobs:
           - runtime: osx-x64
             runner: macos-15-intel
             architecture: x64
-            workers: 2
           - runtime: osx-arm64
             runner: macos-latest
             architecture: aarch64
@@ -188,7 +187,7 @@ jobs:
         --logger "console;verbosity=normal"
         --logger trx
         --results-directory test_results
-        -- MSTest.Parallelize.Scope=MethodLevel MSTest.Parallelize.Workers=${{ matrix.workers || 6 }}
+        -- MSTest.Parallelize.Scope=MethodLevel MSTest.Parallelize.Workers=6
 
     # Step to keep the test results, which matter most after a failure
     - name: Upload Test Results

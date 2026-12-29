@@ -38,7 +38,7 @@ public final class AgentBootstrap {
         start(connectionFile);
     }
 
-    // Loads the engine once and connects it. A failure is only printed, because the application has to go on.
+    // Loads the engine once and connects it. A failure stays silent, because the application has to go on.
     private static synchronized void start(String connectionFile) {
         try {
             if (engineLoader == null) {
