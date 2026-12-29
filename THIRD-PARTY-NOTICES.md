@@ -25,6 +25,17 @@ The runtime holds only the modules `java.base`, `jdk.attach` and `jdk.internal.j
 [jdk]: https://github.com/openjdk/jdk
 [jemmy]: https://github.com/openjdk/jemmy-v2/tree/620836372c637f5eb36b1a5333df92eb698ed191
 
+## SaxonCS-HE
+
+- **File:** `SaxonCS-HE.dll` of the driver and the inspector
+- **Copyright:** Saxonica Limited
+- **Licence:** Mozilla Public License 2.0, in `licenses/SaxonCS-HE-LICENSE.txt`
+- **Source:** [SaxonCS-HE on NuGet][saxon]
+
+The driver uses it without a change to evaluate XPath 3.1. The library `G4.Xpath.Swing` brings it.
+
+[saxon]: https://www.nuget.org/packages/SaxonCS-HE/13.1.0
+
 ## IBM Plex
 
 The simulator contains the fonts IBM Plex Sans Regular and SemiBold. The inspector contains IBM Plex Sans and IBM Plex

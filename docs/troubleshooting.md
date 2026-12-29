@@ -36,9 +36,9 @@ A failure is a WebDriver error. When the cause is known, `data.swingErrorKind` n
 | --- | --- | --- |
 | `element not interactable` | 400 | The control does not accept this action, for example because it is disabled |
 | `invalid argument` | 400 | A value of the request is missing or wrong |
-| `invalid selector` | 400 | The locator cannot be read |
+| `invalid selector` | 400 | The CSS selector is not supported |
 | `invalid session id` | 404 | The session does not exist or has ended |
-| `no such element` | 404 | No control matches the locator |
+| `no such element` | 404 | No control matches the locator. For a mistake in an XPath, the message ends with `Reason:` and the cause |
 | `no such window` | 404 | The window is closed |
 | `stale element reference` | 404 | The control is no longer in the application. Find it again |
 | `session not created` | 500 | The application was not started or attached to |

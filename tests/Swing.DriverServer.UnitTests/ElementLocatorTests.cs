@@ -19,9 +19,6 @@ public class ElementLocatorTests
 
     [TestMethod(DisplayName = "Verify that every strategy finds its controls in document order.")]
     #region *** Data Set ***
-    [DataRow("xpath", "//JButton[@text='Save']", "b1 b3")]
-    [DataRow("xpath", "/Application/JFrame/JPanel", "p1")]
-    [DataRow("xpath", "/Application", "")]
     [DataRow("tag name", "JPanel", "p1 p2")]
     [DataRow("id", "/b2", "b2")]
     [DataRow("id", "name-b3", "b3")]
@@ -48,12 +45,9 @@ public class ElementLocatorTests
 
     [TestMethod(DisplayName = "Verify that a nested search returns descendants of the parent and not the parent.")]
     #region *** Data Set ***
-    [DataRow("xpath", "//JPanel", "p2")]
-    [DataRow("xpath", ".//JButton", "b2 b3")]
-    [DataRow("xpath", "./JButton", "b2")]
-    [DataRow("xpath", ".", "")]
-    [DataRow("xpath", "..", "")]
     [DataRow("tag name", "JPanel", "p2")]
+    [DataRow("id", "name-b3", "b3")]
+    [DataRow("css selector", "[text='Save']", "b3")]
     #endregion
     public void FindElementsNestedTest(string strategy, string value, string expected)
     {
@@ -73,9 +67,6 @@ public class ElementLocatorTests
 
     [TestMethod(DisplayName = "Verify that a locator that is not valid names the W3C error.")]
     #region *** Data Set ***
-    [DataRow("xpath", "//JButton[", WebDriverErrorCodes.InvalidSelector)]
-    [DataRow("xpath", "count(//JButton)", WebDriverErrorCodes.InvalidSelector)]
-    [DataRow("xpath", "//JButton/@text", WebDriverErrorCodes.InvalidSelector)]
     [DataRow("css selector", "JPanel > JButton", WebDriverErrorCodes.InvalidSelector)]
     [DataRow("link text", "Save", WebDriverErrorCodes.InvalidArgument)]
     [DataRow("xpath", "", WebDriverErrorCodes.InvalidArgument)]

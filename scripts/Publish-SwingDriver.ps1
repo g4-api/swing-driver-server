@@ -110,6 +110,9 @@ foreach ($application in $applications) {
         Copy-Item -LiteralPath (Join-Path -Path $rootPath -ChildPath $noticeName) -Destination $targetPath
     }
 
+    # The licences of the .NET libraries are in the repository, because their packages do not copy them.
+    Copy-Item -LiteralPath (Join-Path -Path $rootPath -ChildPath 'licenses') -Destination $targetPath -Recurse -Force
+
     $packagePath = Join-Path -Path $packagesPath -ChildPath "$name.$Version$($application.Suffix).zip"
     Compress-Archive -Path (Join-Path -Path $targetPath -ChildPath '*') -DestinationPath $packagePath
     Get-Item -LiteralPath $packagePath

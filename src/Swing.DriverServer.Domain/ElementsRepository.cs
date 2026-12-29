@@ -54,6 +54,18 @@ public class ElementsRepository(SessionsRepository sessions)
         CancellationToken cancellationToken
     )
     {
+        ElementLocator.AssertLocator(locator);
+
+        if (locator.Using == ElementLocator.Xpath)
+        {
+            return await FindByXpathAsync(
+                session,
+                parent,
+                locator,
+                cancellationToken
+            ).ConfigureAwait(false);
+        }
+
         // Read everything in one call, so the search sees one moment of the application.
         var document = await GetDocumentAsync(
             session,
@@ -77,15 +89,7 @@ public class ElementsRepository(SessionsRepository sessions)
         CancellationToken cancellationToken
     )
     {
-        var parameters = element is null
-            ? null
-            : NewParameters(element);
-        var nodes = await InvokeAsync<SwingNodeModel[]>(
-            session,
-            SwingAgentMethods.GetTree,
-            parameters,
-            cancellationToken
-        ).ConfigureAwait(false);
+        var nodes = await GetTreeAsync(session, element, cancellationToken).ConfigureAwait(false);
 
         return element is null
             ? SwingDocumentFactory.NewDocument(nodes)
@@ -193,6 +197,62 @@ public class ElementsRepository(SessionsRepository sessions)
         };
 
         return InvokeAsync<object>(session, SwingAgentMethods.Type, parameters, cancellationToken);
+    }
+
+    // Reads no more of the application than the expression can reach.
+    private async Task<IReadOnlyList<SwingNodeModel>> FindByXpathAsync(
+        string session,
+        string parent,
+        LocatorModel locator,
+        CancellationToken cancellationToken
+    )
+    {
+        // Compile first, so a mistake in the expression costs no call.
+        var search = new XpathSearch(locator, isNested: parent is not null);
+
+        if (parent is null)
+        {
+            var windows = await GetTreeAsync(
+                session,
+                element: null,
+                cancellationToken
+            ).ConfigureAwait(false);
+
+            return search.FindElements(windows);
+        }
+
+        // Read the parent in any case. The agent reports it here when it no longer exists.
+        var nodes = await GetTreeAsync(session, parent, cancellationToken).ConfigureAwait(false);
+
+        if (search.IsTreeRequired)
+        {
+            nodes = await GetTreeAsync(
+                session,
+                element: null,
+                cancellationToken
+            ).ConfigureAwait(false);
+        }
+
+        return search.FindElements(parent, nodes);
+    }
+
+    // Reads one element, or every open window when the element is null.
+    private Task<SwingNodeModel[]> GetTreeAsync(
+        string session,
+        string element,
+        CancellationToken cancellationToken
+    )
+    {
+        var parameters = element is null
+            ? null
+            : NewParameters(element);
+
+        return InvokeAsync<SwingNodeModel[]>(
+            session,
+            SwingAgentMethods.GetTree,
+            parameters,
+            cancellationToken
+        );
     }
 
     // Names the control for the agent.

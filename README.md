@@ -123,6 +123,9 @@ Attach to a running one:
 | `id` | `save`, the name that the developer gave the control |
 | `tag name` | `JButton` |
 
+XPath locators use XPath 3.1, so `//JButton[matches(@text, '^Save')]` works. [Locators](docs/locators.md) has the rules
+and more examples.
+
 `GET /session/{session}/source` returns the tree of controls as XML. Cells of tables, nodes of trees and entries of lists
 are elements too. [Swing controls](docs/controls.md) describes them, and the routes for menus, files and allowed methods.
 

@@ -48,15 +48,24 @@ public static class SwingDocumentFactory
         return new XDocument(new XElement(RootName, windows.Select(NewElement)));
     }
 
-    // Creates the attributes of a control. A member the control does not have gets no attribute.
+    // Lists the attributes as the document shows them. A member the control does not have gets no attribute.
+    // XPath searches read the same list, so a value copied from the document also finds the control.
+    internal static IEnumerable<KeyValuePair<string, string>> GetAttributes(SwingNodeModel node)
+    {
+        return SwingNodeAttributes
+            .GetAttributes(node)
+            .Select(i => KeyValuePair.Create(i.Name, RemoveInvalidCharacters(i.Value)));
+    }
+
+    // Creates a control with its attributes and children.
     private static XElement NewElement(SwingNodeModel node)
     {
         var element = new XElement(node.Type);
         element.AddAnnotation(node);
 
-        foreach (var (name, value) in SwingNodeAttributes.GetAttributes(node))
+        foreach (var (name, value) in GetAttributes(node))
         {
-            element.SetAttributeValue(name, RemoveInvalidCharacters(value));
+            element.SetAttributeValue(name, value);
         }
 
         foreach (var child in node.Children ?? [])

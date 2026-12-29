@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
+using System.Xml.Linq;
+using System.Xml.XPath;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -883,6 +885,133 @@ public class SwingSimulatorTests
         await Task.Delay(millisecondsDelay: 2000, TestContext.CancellationToken);
         await session.InvokeClickAsync("//JButton[@text='Delayed']");
         Assert.AreEqual("Delayed pressed", await session.GetStatusAsync());
+    }
+
+    [TestMethod(DisplayName = "Verify that XPath 1.0 locators find on every screen what an XPath 1.0 engine finds.")]
+    #region *** Data Set ***
+    [DataRow("dialogs")]
+    [DataRow("form")]
+    [DataRow("frames")]
+    [DataRow("lists")]
+    [DataRow("menus")]
+    [DataRow("tables")]
+    [DataRow("tabs")]
+    [DataRow("trees")]
+    #endregion
+    public async Task XpathCompatibilityTest(string screen)
+    {
+        // Arrange: open the screen and read its document.
+        await using var session = await SimulatorSession.StartAsync(
+            _client,
+            version: "25-x64",
+            screen
+        );
+        var source = await session.GetAsync("/source");
+        var document = XDocument.Parse(source.GetString());
+        string[] expressions =
+        [
+            "//JButton",
+            "//JButton[last()]",
+            "(//JLabel)[3]",
+            "//*[@name]",
+            "//*[contains(@text,'a')]",
+            "//*[@enabled='true'][2]",
+            "//*[@width>200]",
+            "//*[@index=1]",
+            "//*[self::Cell or self::Node or self::Item or self::Tab]",
+            "//Row[2]/Cell[position()<3]",
+            "//Item/parent::*",
+            "//JButton/ancestor::JPanel[1]",
+            "//JLabel/following-sibling::*[1]"
+        ];
+
+        foreach (var expression in expressions)
+        {
+            // Act: search with the driver.
+            var elements = await session.SendRequestAsync(
+                "/elements",
+                new LocatorModel
+                {
+                    Using = "xpath",
+                    Value = expression
+                }
+            );
+
+            // Assert: the number of matches is equal, and so are the paths of the first and the last one.
+            var expected = document
+                .XPathSelectElements(expression)
+                .Select(i => (string)i.Attribute("id"))
+                .ToArray();
+            Assert.AreEqual(
+                expected.Length,
+                elements.GetArrayLength(),
+                expression
+            );
+
+            int[] indexes = expected.Length == 0
+                ? []
+                : [0, expected.Length - 1];
+
+            foreach (var index in indexes)
+            {
+                var reference = elements[index].EnumerateObject().Single().Value.GetString();
+                var path = await session.GetAttributeAsync(reference, "id");
+                Assert.AreEqual(
+                    expected[index],
+                    path,
+                    expression
+                );
+            }
+        }
+    }
+
+    [TestMethod(DisplayName = "Verify XPath 3.1 functions, steps out of an element and the reason of a wrong locator.")]
+    #region *** Data Set ***
+    [DataRow("8-x64")]
+    [DataRow("8-x86")]
+    [DataRow("11-x64")]
+    [DataRow("17-x64")]
+    [DataRow("21-x64")]
+    [DataRow("25-x64")]
+    #endregion
+    public async Task XpathModernTest(string version)
+    {
+        // Arrange: open the screen.
+        await using var session = await SimulatorSession.StartAsync(
+            _client,
+            version,
+            screen: "tables"
+        );
+
+        // Act: find a cell with a pattern, and its row and neighbor from the cell.
+        var cell = await session.FindAsync("(//Cell[matches(@text, '^\\d+$')])[1]");
+        var row = await session.GetElementAsync($"/element/{cell}/element", NewXpath(".."));
+        var neighbor = await session.GetElementAsync(
+            $"/element/{cell}/element",
+            NewXpath("following-sibling::Cell[1]")
+        );
+
+        // Assert: both are what the document shows.
+        Assert.AreEqual("Row", await session.GetAttributeAsync(row, "type"));
+        Assert.AreEqual("Cell", await session.GetAttributeAsync(neighbor, "type"));
+        Assert.AreNotEqual(cell, neighbor);
+
+        // Act: send a locator with a mistake.
+        var error = await session.GetErrorAsync("/elements", NewXpath("//Cell["));
+
+        // Assert: the person reads the cause.
+        Assert.AreEqual(WebDriverErrorCodes.NoSuchElement, error.Error);
+        Assert.Contains("Reason: ", error.Message);
+
+        // Creates the body of a request.
+        static LocatorModel NewXpath(string expression)
+        {
+            return new LocatorModel
+            {
+                Using = "xpath",
+                Value = expression
+            };
+        }
     }
 
     [TestMethod(DisplayName = "Verify that tables, menus and file choosers work with every look and feel.")]

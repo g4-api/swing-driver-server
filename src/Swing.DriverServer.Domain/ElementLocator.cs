@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
-using System.Xml.XPath;
 
 using Swing.DriverServer.Models;
 
@@ -31,18 +30,41 @@ public static partial class ElementLocator
     public const string TagName = "tag name";
 
     /// <summary>
-    /// Finds by an XPath 1.0 expression.
+    /// Finds by an XPath 3.1 expression. <see cref="XpathSearch"/> runs it.
     /// </summary>
     public const string Xpath = "xpath";
     #endregion
 
     #region *** Methods      ***
     /// <summary>
-    /// Finds every control that matches a locator.
+    /// Checks that a locator is complete and names a known strategy.
+    /// </summary>
+    /// <param name="locator">The locator.</param>
+    /// <exception cref="SwingDriverException">The locator is incomplete or not supported.</exception>
+    public static void AssertLocator(LocatorModel locator)
+    {
+        if (string.IsNullOrWhiteSpace(locator?.Using) || string.IsNullOrWhiteSpace(locator.Value))
+        {
+            const string message = "The locator requires both 'using' and 'value'.";
+            throw new SwingDriverException(
+                WebDriverErrorCodes.InvalidArgument,
+                errorKind: null,
+                message
+            );
+        }
+
+        if (locator.Using is not (CssSelector or Id or TagName or Xpath))
+        {
+            throw NewStrategyException(locator.Using);
+        }
+    }
+
+    /// <summary>
+    /// Finds every control that matches a locator of any strategy except <see cref="Xpath"/>.
     /// </summary>
     /// <param name="document">The document of the application or of the parent control.</param>
     /// <param name="isNested">
-    /// Whether the root is the parent control. It is the context of a relative expression and never a result.
+    /// Whether the root is the parent control, which is never a result.
     /// </param>
     /// <param name="locator">The locator.</param>
     /// <returns>The controls in document order.</returns>
@@ -55,26 +77,13 @@ public static partial class ElementLocator
     {
         ArgumentNullException.ThrowIfNull(argument: document);
 
-        if (string.IsNullOrWhiteSpace(locator?.Using) || string.IsNullOrWhiteSpace(locator.Value))
-        {
-            const string message = "The locator requires both 'using' and 'value'.";
-            throw new SwingDriverException(
-                WebDriverErrorCodes.InvalidArgument,
-                errorKind: null,
-                message
-            );
-        }
+        AssertLocator(locator);
 
-        // Search below the parent itself, or below the whole document.
-        XNode context = isNested
-            ? document.Root
-            : document;
         var elements = locator.Using switch
         {
             CssSelector => FindByCssSelector(document, locator.Value.Trim()),
             Id => FindById(document, locator.Value.Trim()),
             TagName => FindByType(document, locator.Value.Trim()),
-            Xpath => FindByXpath(context, locator.Value),
             _ => throw NewStrategyException(locator.Using)
         };
 
@@ -134,28 +143,6 @@ public static partial class ElementLocator
     private static IEnumerable<XElement> FindByType(XDocument document, string type)
     {
         return document.Descendants().Where(i => i.Name.LocalName == type);
-    }
-
-    // Evaluates now and not while the result is read, so every mistake in the expression is caught here.
-    private static XElement[] FindByXpath(XNode context, string expression)
-    {
-        try
-        {
-            // The document above the root is no control, so an expression that reaches it finds nothing there.
-            var result = context.XPathEvaluate(expression) as IEnumerable<object>
-                ?? throw new XPathException("The expression returns a value.");
-
-            return [.. result.Where(i => i is not XDocument).Cast<XElement>()];
-        }
-        catch (Exception e) when (e is XPathException or InvalidOperationException or InvalidCastException)
-        {
-            var message = $"The XPath expression '{expression}' is not valid or does not select elements. {e.Message}";
-            throw new SwingDriverException(
-                WebDriverErrorCodes.InvalidSelector,
-                errorKind: null,
-                message
-            );
-        }
     }
 
     // Names the strategies that work, because clients offer many more.
