@@ -112,7 +112,11 @@ public class SwingApplicationHost(SwingAgentSettings settings) : ISwingApplicati
 
             return [.. programs
                 .OrderBy(i => i.Key)
-                .Select(i => new SwingApplicationModel { MainClass = i.Value, ProcessId = i.Key })];
+                .Select(i => new SwingApplicationModel
+                {
+                    MainClass = i.Value,
+                    ProcessId = i.Key
+                })];
         }
 
         // The windows decide which process counts; a JVM without a window has nothing to automate.

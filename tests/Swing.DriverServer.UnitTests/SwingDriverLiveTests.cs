@@ -132,8 +132,21 @@ public class SwingDriverLiveTests
         // Act: switch by the title, take a picture of the dialog and close it.
         await SendAsync(HttpMethod.Post, $"{session}/window", new { handle = "Question" });
         Assert.AreEqual("Question", await ReadAsync($"{session}/title"));
-        var image = Convert.FromBase64String(await ReadAsync($"{session}/screenshot"));
-        var rectangle = await SendAsync(HttpMethod.Get, $"{session}/window/rect");
+
+        // Act: repeat until both agree, because a window manager can add its border after the dialog opened.
+        byte[] image;
+        JsonElement rectangle;
+        var limit = Stopwatch.StartNew();
+
+        do
+        {
+            image = Convert.FromBase64String(await ReadAsync($"{session}/screenshot"));
+            rectangle = await SendAsync(HttpMethod.Get, $"{session}/window/rect");
+        }
+        while (rectangle.GetProperty("width").GetInt32() != ReadNumber(image, offset: 16)
+            && limit.Elapsed < TimeSpan.FromSeconds(5));
+
+        // Act: close the dialog.
         await SendAsync(
             HttpMethod.Post,
             $"{await FindAsync(session, "xpath", "//JDialog//JButton[@text='Close']")}/click"

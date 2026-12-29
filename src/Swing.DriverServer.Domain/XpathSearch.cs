@@ -43,10 +43,10 @@ public sealed class XpathSearch
         ArgumentNullException.ThrowIfNull(argument: locator);
 
         _locator = locator;
-        _expression = InvokeEngine(() => Resolver.GetLocator(
-            locator.Value,
-            isNested ? XPathScopes.Element : XPathScopes.Document
-        ));
+        var scope = isNested
+            ? XPathScopes.Element
+            : XPathScopes.Document;
+        _expression = InvokeEngine(() => Resolver.GetLocator(locator.Value, scope));
     }
     #endregion
 

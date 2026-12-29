@@ -166,9 +166,15 @@ public class ControlsController(ControlsRepository controls) : ControllerBase
 
     [HttpGet("element/pointer")]
     [SwaggerOperation(Summary = Catalog.GetElementAtPointer)]
-    public async Task<IActionResult> GetElementAtPointer(string session, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetElementAtPointer(
+        string session,
+        CancellationToken cancellationToken
+    )
     {
-        var node = await controls.GetElementAtPointerAsync(session, cancellationToken).ConfigureAwait(false);
+        var node = await controls.GetElementAtPointerAsync(
+            session,
+            cancellationToken
+        ).ConfigureAwait(false);
 
         return WebDriverResponse.New(WebDriverResponse.NewElement(node));
     }
@@ -177,7 +183,10 @@ public class ControlsController(ControlsRepository controls) : ControllerBase
     [SwaggerOperation(Summary = Catalog.GetScreens)]
     public async Task<IActionResult> GetScreens(string session, CancellationToken cancellationToken)
     {
-        var screens = await controls.GetScreensAsync(session, cancellationToken).ConfigureAwait(false);
+        var screens = await controls.GetScreensAsync(
+            session,
+            cancellationToken
+        ).ConfigureAwait(false);
 
         return WebDriverResponse.New(screens);
     }

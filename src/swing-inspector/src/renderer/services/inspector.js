@@ -700,10 +700,14 @@ export class Inspector {
  * Describes a running application for the list.
  *
  * @param {object} application - The application of the driver.
- * @returns {string} The title of its first window or its main class, and the process.
+ * @returns {string} The title of its first window, its main class or the file name of its jar, and the process.
  */
 export function getApplicationText(application) {
-    const name = application.windowTitles?.[0] || application.mainClass || 'Java application';
+    // Java names the whole path of a jar, which is too long for the list and hides the file name at its end.
+    const program = application.mainClass?.endsWith('.jar')
+        ? application.mainClass.split(/[\\/]/).pop()
+        : application.mainClass;
+    const name = application.windowTitles?.[0] || program || 'Java application';
 
     return `${name} (${application.processId})`;
 }

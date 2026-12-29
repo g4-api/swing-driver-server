@@ -103,7 +103,7 @@ public static partial class ElementLocator
             return FindById(document, RemoveEscapes(selector[1..]));
         }
 
-        var match = CssSelectorPattern().Match(selector);
+        var match = GetCssSelectorPattern().Match(selector);
 
         if (!match.Success || selector.Length == 0)
         {
@@ -161,16 +161,16 @@ public static partial class ElementLocator
     // Turns \' into ' and so on.
     private static string RemoveEscapes(string value)
     {
-        return CssEscapePattern().Replace(value, "$1");
+        return GetCssEscapePattern().Replace(value, "$1");
     }
 
     [GeneratedRegex(@"\\(.)", RegexOptions.CultureInvariant)]
-    private static partial Regex CssEscapePattern();
+    private static partial Regex GetCssEscapePattern();
 
     [GeneratedRegex(
         @"^(?<type>\*|[A-Za-z]\w*)?(\[\s*(?<attribute>[A-Za-z]\w*)\s*=\s*(?<quote>[""'])(?<value>(\\.|(?!\k<quote>).)*)\k<quote>\s*\])?$",
         RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture
     )]
-    private static partial Regex CssSelectorPattern();
+    private static partial Regex GetCssSelectorPattern();
     #endregion
 }

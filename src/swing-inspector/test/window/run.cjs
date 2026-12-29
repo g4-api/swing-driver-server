@@ -25,6 +25,11 @@ const POLL_MILLISECONDS = 100;
 // The title of the simulator, which tells it apart from other applications of the computer.
 const SIMULATOR_TITLE = 'Inspector window test';
 
+// The text of the simulator in the list. Only Windows tells the titles of other programs.
+const SIMULATOR_ENTRY = process.platform === 'win32'
+    ? SIMULATOR_TITLE
+    : 'swing-simulator.jar';
+
 const inspectorPath = path.join(__dirname, '..', '..');
 const repositoryPath = path.join(inspectorPath, '..', '..');
 const imagesPath = process.env.SWING_INSPECTOR_IMAGES || path.join(repositoryPath, 'artifacts', 'inspector-images');
@@ -70,7 +75,7 @@ async function invokeSteps(page) {
     await waitFor('the simulator in the list', async () => {
         const text = await page.getText('#application');
 
-        if (text.includes(SIMULATOR_TITLE)) {
+        if (text.includes(SIMULATOR_ENTRY)) {
             return true;
         }
 
@@ -81,7 +86,7 @@ async function invokeSteps(page) {
 
         return false;
     });
-    await page.selectText('#application', SIMULATOR_TITLE);
+    await page.selectText('#application', SIMULATOR_ENTRY);
 
     // Inspect the application: the tree, the screenshot and the source have to appear.
     await page.click('#inspect-application');

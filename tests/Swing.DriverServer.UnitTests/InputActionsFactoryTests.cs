@@ -24,12 +24,46 @@ public class InputActionsFactoryTests
         const string json = """
             {
                 "actions": [
-                    { "type": "key", "actions": [
-                        { "type": "pause", "duration": 20 }, { "type": "keyDown", "value": "a" } ] },
-                    { "type": "none", "actions": [ { "type": "pause", "duration": 50 } ] },
-                    { "type": "pointer", "actions": [
-                        { "type": "pointerMove", "x": 1.6, "y": 2 }, { "type": "pointerDown", "button": 2 },
-                        { "type": "pointerUp", "button": 2 } ] }
+                    {
+                        "type": "key",
+                        "actions": [
+                            {
+                                "type": "pause",
+                                "duration": 20
+                            },
+                            {
+                                "type": "keyDown",
+                                "value": "a"
+                            }
+                        ]
+                    },
+                    {
+                        "type": "none",
+                        "actions": [
+                            {
+                                "type": "pause",
+                                "duration": 50
+                            }
+                        ]
+                    },
+                    {
+                        "type": "pointer",
+                        "actions": [
+                            {
+                                "type": "pointerMove",
+                                "x": 1.6,
+                                "y": 2
+                            },
+                            {
+                                "type": "pointerDown",
+                                "button": 2
+                            },
+                            {
+                                "type": "pointerUp",
+                                "button": 2
+                            }
+                        ]
+                    }
                 ]
             }
             """;
@@ -59,37 +93,158 @@ public class InputActionsFactoryTests
     [TestMethod(DisplayName = "Verify that a malformed or unsupported action is refused with the right error.")]
     #region *** Data Set ***
     [DataRow("""{}""", WebDriverErrorCodes.InvalidArgument)]
-    [DataRow("""{"actions":[{"type":"key"}]}""", WebDriverErrorCodes.InvalidArgument)]
     [DataRow(
-        """{"actions":[{"type":"key","actions":[null]}]}""",
+        """
+        {
+            "actions": [
+                {
+                    "type": "key"
+                }
+            ]
+        }
+        """,
         WebDriverErrorCodes.InvalidArgument
     )]
     [DataRow(
-        """{"actions":[{"type":"key","actions":[{"type":"scroll"}]}]}""",
+        """
+        {
+            "actions": [
+                {
+                    "type": "key",
+                    "actions": [
+                        null
+                    ]
+                }
+            ]
+        }
+        """,
         WebDriverErrorCodes.InvalidArgument
     )]
     [DataRow(
-        """{"actions":[{"type":"key","actions":[{"type":"keyDown","value":"ab"}]}]}""",
+        """
+        {
+            "actions": [
+                {
+                    "type": "key",
+                    "actions": [
+                        {
+                            "type": "scroll"
+                        }
+                    ]
+                }
+            ]
+        }
+        """,
         WebDriverErrorCodes.InvalidArgument
     )]
     [DataRow(
-        """{"actions":[{"type":"key","actions":[{"type":"keyDown","value":"\uE040"}]}]}""",
+        """
+        {
+            "actions": [
+                {
+                    "type": "key",
+                    "actions": [
+                        {
+                            "type": "keyDown",
+                            "value": "ab"
+                        }
+                    ]
+                }
+            ]
+        }
+        """,
+        WebDriverErrorCodes.InvalidArgument
+    )]
+    [DataRow(
+        """
+        {
+            "actions": [
+                {
+                    "type": "key",
+                    "actions": [
+                        {
+                            "type": "keyDown",
+                            "value": "\uE040"
+                        }
+                    ]
+                }
+            ]
+        }
+        """,
         WebDriverErrorCodes.UnsupportedOperation
     )]
     [DataRow(
-        """{"actions":[{"type":"none","actions":[{"type":"pause","duration":-1}]}]}""",
+        """
+        {
+            "actions": [
+                {
+                    "type": "none",
+                    "actions": [
+                        {
+                            "type": "pause",
+                            "duration": -1
+                        }
+                    ]
+                }
+            ]
+        }
+        """,
         WebDriverErrorCodes.InvalidArgument
     )]
     [DataRow(
-        """{"actions":[{"type":"pointer","actions":[{"type":"pointerDown","button":3}]}]}""",
+        """
+        {
+            "actions": [
+                {
+                    "type": "pointer",
+                    "actions": [
+                        {
+                            "type": "pointerDown",
+                            "button": 3
+                        }
+                    ]
+                }
+            ]
+        }
+        """,
         WebDriverErrorCodes.UnsupportedOperation
     )]
     [DataRow(
-        """{"actions":[{"type":"pointer","actions":[{"type":"pointerMove","origin":"page"}]}]}""",
+        """
+        {
+            "actions": [
+                {
+                    "type": "pointer",
+                    "actions": [
+                        {
+                            "type": "pointerMove",
+                            "origin": "page"
+                        }
+                    ]
+                }
+            ]
+        }
+        """,
         WebDriverErrorCodes.InvalidArgument
     )]
     [DataRow(
-        """{"actions":[{"type":"pointer","parameters":{"pointerType":"touch"},"actions":[{"type":"pointerDown"}]}]}""",
+        """
+        {
+            "actions": [
+                {
+                    "type": "pointer",
+                    "parameters": {
+                        "pointerType": "touch"
+                    },
+                    "actions": [
+                        {
+                            "type": "pointerDown"
+                        }
+                    ]
+                }
+            ]
+        }
+        """,
         WebDriverErrorCodes.UnsupportedOperation
     )]
     #endregion

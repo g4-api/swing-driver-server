@@ -958,7 +958,11 @@ public class SwingSimulatorTests
 
             int[] indexes = expected.Length == 0
                 ? []
-                : [0, expected.Length - 1];
+                :
+                [
+                    0,
+                    expected.Length - 1
+                ];
 
             foreach (var index in indexes)
             {

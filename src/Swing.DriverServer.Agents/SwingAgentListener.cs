@@ -45,7 +45,8 @@ internal sealed class SwingAgentListener : IDisposable
         var port = ((IPEndPoint)_listener.LocalEndpoint).Port;
 
         // The agent deletes the file after reading it; Dispose removes it when no agent came.
-        ConnectionFile = Path.Combine(Path.GetTempPath(), $"g4-swing-driver-{Guid.NewGuid():N}.properties");
+        var fileName = $"g4-swing-driver-{Guid.NewGuid():N}.properties";
+        ConnectionFile = Path.Combine(Path.GetTempPath(), fileName);
         var options = new FileStreamOptions
         {
             Access = FileAccess.Write,
