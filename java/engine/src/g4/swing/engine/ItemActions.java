@@ -118,20 +118,26 @@ final class ItemActions {
     void chooseFiles(String reference, List<String> paths, long timeout) throws Exception {
         JFileChooser chooser = resolve(reference, JFileChooser.class, "file chooser");
 
+        File[] files = paths.stream().map(File::new).toArray(File[]::new);
+
         EventThread.call(() -> {
             ComponentTree.assertInteractable(chooser);
-            File[] files = paths.stream().map(File::new).toArray(File[]::new);
             assertAccepted(chooser, files);
 
+            return null;
+        }, timeout);
+
+        // Choose and confirm in one event. Between two events the folder can finish loading, and the chooser then
+        // replaces the files with the selection of its list, in another order.
+        EventThread.post(() -> {
             if (chooser.isMultiSelectionEnabled()) {
                 chooser.setSelectedFiles(files);
             } else {
                 chooser.setSelectedFile(files[0]);
             }
 
-            return null;
-        }, timeout);
-        EventThread.post(chooser::approveSelection);
+            chooser.approveSelection();
+        });
         EventThread.waitForEvents(timeout);
     }
 
