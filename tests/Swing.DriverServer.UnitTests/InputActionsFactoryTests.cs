@@ -10,7 +10,6 @@ using Swing.DriverServer.Models;
 namespace Swing.DriverServer.UnitTests;
 
 [TestClass]
-[OSCondition(OperatingSystems.Windows)]
 [TestCategory("UnitTest")]
 public class InputActionsFactoryTests
 {

@@ -134,7 +134,15 @@ public class SwingLiveTests
             "done remove",
             "done collected"
         ];
-        string[] actual = [.. fixture.Lines.Where(i => !i.StartsWith("WARNING:"))];
+
+        // Leave out what Java 8 prints on a Mac about fonts. It comes before the application says that it started.
+        string[] actual =
+        [
+            .. fixture
+                .Lines
+                .SkipWhile(i => i != "fixture started")
+                .Where(i => !i.StartsWith("WARNING:"))
+        ];
         Assert.AreSequenceEqual(expected, actual);
     }
 
