@@ -28,7 +28,9 @@ const publishPath = fileURLToPath(new URL('../../../../artifacts/publish/electro
  * @returns {string} The path.
  */
 function getProgramPath() {
-    const directory = fs.readdirSync(publishPath, { withFileTypes: true }).find((entry) => entry.isDirectory());
+    // The builder also leaves hidden folders there, such as the one of the Mac icon.
+    const directory = fs.readdirSync(publishPath, { withFileTypes: true })
+        .find((entry) => entry.isDirectory() && !entry.name.startsWith('.'));
     const programs = {
         darwin: 'G4 Swing Inspector.app/Contents/MacOS/G4 Swing Inspector',
         linux: 'g4-swing-inspector',

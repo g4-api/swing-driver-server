@@ -224,6 +224,8 @@ jobs:
     - name: Publish Packages
       shell: pwsh
       env:
+        # Sign the Mac program on a pull request too. It uses no certificate, and an ARM Mac refuses unsigned programs.
+        CSC_FOR_PULL_REQUEST: true
         buildVersion: ${{ inputs.version || '0.0.0.0' }}
       run: ./scripts/Publish-SwingDriver.ps1 -Version $env:buildVersion -Configuration $env:buildConfiguration
 
