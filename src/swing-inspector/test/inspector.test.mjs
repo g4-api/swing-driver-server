@@ -63,7 +63,9 @@ function newBridge(answers = {}) {
             return { status: 200, text: JSON.stringify({ value }) };
         }
 
-        if (method === 'POST' && route === '/session') {
+        const isNewSession = method === 'POST' && route === '/session';
+
+        if (isNewSession) {
             return { status: 200, text: JSON.stringify({ value: { capabilities: {}, sessionId: 's1' } }) };
         }
 

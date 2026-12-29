@@ -132,8 +132,9 @@ function newMainWindow() {
 async function sendRequest(request) {
     const { method, url, body } = request;
     const { protocol } = new URL(url);
+    const isOtherProtocol = protocol !== 'http:' && protocol !== 'https:';
 
-    if (protocol !== 'http:' && protocol !== 'https:') {
+    if (isOtherProtocol) {
         throw new Error('Only HTTP addresses are allowed.');
     }
 

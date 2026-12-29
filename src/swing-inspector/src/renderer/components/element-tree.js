@@ -180,7 +180,9 @@ export class ElementTree {
         let parent = row.previousElementSibling;
 
         // The rows are flat, so the parent is the nearest row above with a lower level.
-        while (parent !== null && Number(parent.getAttribute('aria-level')) >= level) {
+        const testBeside = (other) => other !== null && Number(other.getAttribute('aria-level')) >= level;
+
+        while (testBeside(parent)) {
             parent = parent.previousElementSibling;
         }
 

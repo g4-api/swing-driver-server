@@ -12,7 +12,7 @@ namespace Swing.DriverServer.Domain;
 /// </summary>
 /// <remarks>
 /// The reference of the agent is the element identifier of the client. The agent alone knows whether the control
-/// still exists, so the driver keeps no list that could be out of date.
+/// still exists, so the driver keeps no list that can be out of date.
 /// </remarks>
 /// <param name="sessions">The open sessions.</param>
 public class ElementsRepository(SessionsRepository sessions)

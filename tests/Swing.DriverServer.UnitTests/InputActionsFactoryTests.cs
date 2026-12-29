@@ -91,7 +91,7 @@ public class InputActionsFactoryTests
 
     [TestMethod(DisplayName = "Verify that a malformed or unsupported action is refused with the right error.")]
     #region *** Data Set ***
-    [DataRow("""{}""", WebDriverErrorCodes.InvalidArgument)]
+    [DataRow("{}", WebDriverErrorCodes.InvalidArgument)]
     [DataRow(
         """
         {

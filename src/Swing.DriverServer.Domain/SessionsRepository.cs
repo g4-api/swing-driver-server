@@ -24,7 +24,7 @@ public sealed class SessionsRepository(
 ) : IAsyncDisposable
 {
     #region *** Constants    ***
-    // Refuses unknown members, because a misspelled option would otherwise be ignored without a word.
+    // Refuses unknown members, because a misspelled option is otherwise ignored without a word.
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -127,7 +127,7 @@ public sealed class SessionsRepository(
         }
         catch
         {
-            // The client gets no session it could end, so end the application here.
+            // The client gets no session it can end, so end the application here.
             await session.DisposeAsync().ConfigureAwait(false);
             throw;
         }

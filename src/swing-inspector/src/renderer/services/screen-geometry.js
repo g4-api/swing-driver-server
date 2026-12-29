@@ -46,8 +46,9 @@ export function newFrame(view, rectangle) {
     const top = Math.max(0, (rectangle.y - view.window.y) * scaleY);
     const right = Math.min(view.width, (rectangle.x + rectangle.width - view.window.x) * scaleX);
     const bottom = Math.min(view.height, (rectangle.y + rectangle.height - view.window.y) * scaleY);
+    const isOutside = right <= left || bottom <= top;
 
-    if (right <= left || bottom <= top) {
+    if (isOutside) {
         return null;
     }
 

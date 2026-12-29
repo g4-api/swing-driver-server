@@ -156,7 +156,9 @@ function getObject(value) {
 
 /** Returns a simple value as text; anything else is written as JSON, so it is not lost silently. */
 function getText(value) {
-    if (value === undefined || value === null) {
+    const isMissing = value === undefined || value === null;
+
+    if (isMissing) {
         return '';
     }
 
@@ -181,7 +183,9 @@ function joinArguments(value) {
 
 /** Writes one member, or removes it when the field is empty. */
 function setMember(target, name, value) {
-    if (value === '' || value.length === 0) {
+    const isEmpty = value === '' || value.length === 0;
+
+    if (isEmpty) {
         delete target[name];
         return;
     }

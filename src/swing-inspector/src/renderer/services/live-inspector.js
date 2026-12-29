@@ -37,7 +37,9 @@ export class LiveInspector {
      * @returns {Promise<void>} Completes when no newer position waits.
      */
     async update(key, resolve) {
-        if (this.isPaused || key === this.lastKey) {
+        const isIgnored = this.isPaused || key === this.lastKey;
+
+        if (isIgnored) {
             return;
         }
 
@@ -52,7 +54,9 @@ export class LiveInspector {
         const version = this.version;
         this.isResolving = true;
 
-        while (this.pending !== null && version === this.version) {
+        const testWaiting = () => this.pending !== null && version === this.version;
+
+        while (testWaiting()) {
             const next = this.pending;
             this.pending = null;
             await this.resolveHit(next, version);
@@ -75,8 +79,9 @@ export class LiveInspector {
         try {
             const hit = await resolve();
             const isOutdated = this.isPaused || version !== this.version;
+            const isUnchanged = isOutdated || hit === null || hit.id === this.currentId;
 
-            if (isOutdated || hit === null || hit.id === this.currentId) {
+            if (isUnchanged) {
                 return;
             }
 

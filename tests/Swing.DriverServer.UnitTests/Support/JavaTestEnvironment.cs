@@ -88,7 +88,9 @@ internal static class JavaTestEnvironment
         var path = Path.Combine(root, folderName, "bin", programName);
 
         // Skip also when this version is not installed or the Java parts were not built.
-        if (!File.Exists(path) || !File.Exists(FixturePath))
+        var isMissing = !File.Exists(path) || !File.Exists(FixturePath);
+
+        if (isMissing)
         {
             Assert.Inconclusive($"'{path}' or '{FixturePath}' is missing.");
         }
@@ -127,15 +129,19 @@ internal static class JavaTestEnvironment
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
 
         // Walk up from the test program, so the tests work from every build folder.
-        while (directory is not null && !Directory.Exists(Path.Combine(
-            directory.FullName,
-            "scripts"
-        )))
+        while (!TestRoot(directory))
         {
             directory = directory.Parent;
         }
 
         return Path.Combine(directory?.FullName ?? AppContext.BaseDirectory, "artifacts");
+
+        // Ends the walk at the folder with the scripts, or above the drive when there is none.
+        static bool TestRoot(DirectoryInfo directory)
+        {
+            return directory is null
+                || Directory.Exists(Path.Combine(directory.FullName, "scripts"));
+        }
     }
     #endregion
 }

@@ -76,7 +76,9 @@ const deadline = Date.now() + START_TIMEOUT_MILLISECONDS;
 let status = '';
 
 // Both texts come from the driver: one when it found an application, and one when there is none.
-while (Date.now() < deadline && !/Swing application(\(s\)| is running)/.test(status)) {
+const testStarting = () => Date.now() < deadline && !/Swing application(\(s\)| is running)/.test(status);
+
+while (testStarting()) {
     await new Promise((resolve) => {
         setTimeout(resolve, POLL_MILLISECONDS);
     });

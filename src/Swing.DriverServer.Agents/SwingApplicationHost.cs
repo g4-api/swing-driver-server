@@ -50,7 +50,9 @@ public class SwingApplicationHost(SwingAgentSettings settings) : ISwingApplicati
         ArgumentNullException.ThrowIfNull(argument: options);
 
         // Only Windows tells the titles without an agent in the application, so refuse instead of finding nothing.
-        if (!OperatingSystem.IsWindows() && !string.IsNullOrWhiteSpace(options.WindowTitle))
+        var isTitleUnsupported = !OperatingSystem.IsWindows() && !string.IsNullOrWhiteSpace(options.WindowTitle);
+
+        if (isTitleUnsupported)
         {
             const string message = "Attaching by windowTitle works on Windows only. Use processId or mainClass.";
             throw new SwingDriverException(
@@ -213,7 +215,9 @@ public class SwingApplicationHost(SwingAgentSettings settings) : ISwingApplicati
         var hasApplication = !string.IsNullOrWhiteSpace(options.App);
 
         // Refuse options that start nothing, because Java prints only its help for them.
-        if (!hasApplication && javaArguments.Length == 0)
+        var isEmpty = !hasApplication && javaArguments.Length == 0;
+
+        if (isEmpty)
         {
             const string message = "Set app, or name a main class in javaArguments.";
             throw new SwingDriverException(
@@ -235,7 +239,9 @@ public class SwingApplicationHost(SwingAgentSettings settings) : ISwingApplicati
             WorkingDirectory = GetWorkingDirectory(options)
         };
 
-        if (isJar || !hasApplication)
+        var isJavaCommand = isJar || !hasApplication;
+
+        if (isJavaCommand)
         {
             // We write the command line of the JVM, so the agent is an ordinary option of it.
             startInfo.FileName = string.IsNullOrWhiteSpace(options.JavaPath)
@@ -294,7 +300,9 @@ public class SwingApplicationHost(SwingAgentSettings settings) : ISwingApplicati
         {
             var first = await Task.WhenAny(connection, exit).ConfigureAwait(false);
 
-            if (first == exit && !waiting.IsCancellationRequested && GracePeriod < timeout)
+            var isStarterGone = first == exit && !waiting.IsCancellationRequested && GracePeriod < timeout;
+
+            if (isStarterGone)
             {
                 waiting.CancelAfter(GracePeriod);
             }
@@ -413,7 +421,7 @@ public class SwingApplicationHost(SwingAgentSettings settings) : ISwingApplicati
         return startInfo;
     }
 
-    // Reads both streams at the same time, because a full pipe would stop the process.
+    // Reads both streams at the same time, because a full pipe stops the process.
     private static async Task<(string Output, string Error)> ReadOutputAsync(Process process)
     {
         var output = process.StandardOutput.ReadToEndAsync();

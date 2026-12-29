@@ -498,7 +498,10 @@ public class ControlsRepository(SessionsRepository sessions, WindowsRepository w
     private static string[] GetPath(SwingPathModel model)
     {
         // Accept only a complete path, because a missing name matches nothing.
-        if (model.Path is { Length: > 0 } && Array.IndexOf(model.Path, value: null) < 0)
+        var isComplete = model.Path is { Length: > 0 }
+            && Array.IndexOf(model.Path, value: null) < 0;
+
+        if (isComplete)
         {
             return model.Path;
         }
@@ -511,14 +514,16 @@ public class ControlsRepository(SessionsRepository sessions, WindowsRepository w
         );
     }
 
-    // Requires a wait that ends before the request itself does, or else the client would only see a timeout.
+    // Requires a wait that ends before the request itself does, or else the client only sees a timeout.
     private int GetWait(string session, SwingWaitModel model)
     {
         var wait = model?.Timeout ?? DefaultWait;
         var limit = sessions.GetSession(session).CommandTimeout;
 
         // Accept only a wait that ends before the command does, so the caller gets the real reason.
-        if (wait >= 0 && wait < limit.TotalMilliseconds)
+        var isInTime = wait >= 0 && wait < limit.TotalMilliseconds;
+
+        if (isInTime)
         {
             return wait;
         }

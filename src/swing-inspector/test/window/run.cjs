@@ -59,9 +59,9 @@ async function invokeSteps(page) {
     });
     await page.selectText('#application', SIMULATOR_ENTRY);
 
-    // Inspect the application: the tree, the screenshot and the source have to appear.
+    // Inspect the application: the tree and the screenshot have to appear. The status line is no sign of it, because
+    // live inspection can select a control and replace the message at once.
     await page.click('#inspect-application');
-    await page.waitForText('#status-text', '1 window(s)');
     await page.waitForText('#element-tree', 'JFrame');
     await page.waitForCondition('the screenshot', '!document.querySelector("#screen-stage").hidden');
 

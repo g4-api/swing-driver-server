@@ -279,7 +279,7 @@ internal sealed class SwingAgent : ISwingAgent
         // Give the lock back also after a failure, so the next request can report it too.
         try
         {
-            // Send the line whole; stopping in the middle would break the ones after it.
+            // Send the line whole; stopping in the middle breaks the ones after it.
             var bytes = Encoding.UTF8.GetBytes($"{json}\n");
             await _client.GetStream().WriteAsync(
                 bytes,
