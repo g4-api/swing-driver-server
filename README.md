@@ -165,4 +165,6 @@ themselves without it. GitHub runs all of them on every push to `development` an
 1. [Swing controls](docs/controls.md)
 2. [Swing Inspector](docs/inspector.md)
 3. [Swing Simulator](docs/simulator.md)
-4. [Third-party notices](THIRD-PARTY-NOTICES.md)
+4. [Endpoints](docs/endpoints.md)
+5. [Troubleshooting](docs/troubleshooting.md)
+6. [Third-party notices](THIRD-PARTY-NOTICES.md)
