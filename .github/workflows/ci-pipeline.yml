@@ -163,8 +163,10 @@ jobs:
         }
         $linkType = if ($IsWindows) { 'Junction' } else { 'SymbolicLink' }
         foreach ($name in $names) {
+            # The runner calls the ARM processor arm64, and the setup step calls it aarch64
             $variable = 'JAVA_HOME_' + $name.Replace('-', '_').ToUpperInvariant()
             $target = [Environment]::GetEnvironmentVariable($variable)
+            if (-not $target) { $target = [Environment]::GetEnvironmentVariable($variable.Replace('ARM64', 'AARCH64')) }
             if (-not $target) { throw "The variable $variable is not set." }
             New-Item -ItemType $linkType -Path (Join-Path $root $name) -Target $target | Out-Null
         }
