@@ -28,6 +28,8 @@ public class WindowsRepository(SessionsRepository sessions)
     )
     {
         var reference = sessions.GetSession(session).WindowReference;
+
+        // Look for the current window among the open ones, because the application can close it at any time.
         var windows = await GetWindowsAsync(session, cancellationToken).ConfigureAwait(false);
 
         return windows.FirstOrDefault(i => i.Reference == reference)
@@ -66,8 +68,10 @@ public class WindowsRepository(SessionsRepository sessions)
         CancellationToken cancellationToken
     )
     {
+        // Find the window first, so a closed one gets its own error.
         var window = await GetWindowAsync(session, cancellationToken).ConfigureAwait(false);
 
+        // Closing the last window can end the application, and then no list can be read.
         try
         {
             await InvokeAsync(
@@ -97,6 +101,7 @@ public class WindowsRepository(SessionsRepository sessions)
         CancellationToken cancellationToken
     )
     {
+        // Find the window first, so a closed one gets its own error.
         var window = await GetWindowAsync(session, cancellationToken).ConfigureAwait(false);
         await InvokeAsync(
             session,
@@ -105,6 +110,7 @@ public class WindowsRepository(SessionsRepository sessions)
             cancellationToken
         ).ConfigureAwait(false);
 
+        // Read it again, because the size changed.
         return await GetWindowAsync(session, cancellationToken).ConfigureAwait(false);
     }
 
@@ -124,6 +130,7 @@ public class WindowsRepository(SessionsRepository sessions)
     {
         var target = model?.Handle ?? model?.Name;
 
+        // Refuse an empty target, because it matches a window without a title.
         if (string.IsNullOrWhiteSpace(target))
         {
             const string message = "The request requires the handle or the title of a window.";
@@ -140,6 +147,7 @@ public class WindowsRepository(SessionsRepository sessions)
             ?? windows.FirstOrDefault(i => string.Equals(i.Text, target, StringComparison.Ordinal))
             ?? throw NewWindowException($"No open window has the handle or the title '{target}'.");
 
+        // Bring it to the front, as a user does who switches to it.
         await InvokeAsync(
             session,
             SwingAgentMethods.Activate,

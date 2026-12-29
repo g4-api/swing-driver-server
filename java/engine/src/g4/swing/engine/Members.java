@@ -23,7 +23,7 @@ import javax.swing.text.JTextComponent;
 
 /**
  * The methods and properties of Swing that a client may use directly. Everything else is refused, because a free call
- * could run any code of the application.
+ * can run any code of the application.
  */
 final class Members {
     /** Methods with whole numbers as parameters, or none. */
@@ -56,7 +56,8 @@ final class Members {
         READABLE.put(JProgressBar.class, Arrays.asList("value", "minimum", "maximum", "indeterminate"));
         READABLE.put(JSpinner.class, Arrays.asList("value"));
         READABLE.put(JSplitPane.class, Arrays.asList("dividerLocation"));
-        READABLE.put(JTextComponent.class, Arrays.asList("caretPosition", "selectionStart", "selectionEnd", "editable"));
+        READABLE.put(JTextComponent.class, Arrays.asList("caretPosition", "selectionStart", "selectionEnd",
+            "editable"));
         READABLE.put(AbstractButton.class, Arrays.asList("selected", "mnemonic"));
         READABLE.put(JComponent.class, Arrays.asList("toolTipText", "visible", "enabled"));
 
@@ -69,15 +70,18 @@ final class Members {
         WRITABLE.put(JList.class, Arrays.asList("selectedIndex"));
     }
 
+    // Holds only static members, so nobody creates one.
     private Members() {
     }
 
+    // Calls a method that is on the list.
     static Object call(Component component, String name, List<Object> arguments) throws Exception {
         assertAllowed(METHODS, component, name);
 
         return invoke(component, name, arguments);
     }
 
+    // Reads a property that is on a list.
     static Object get(Component component, String name) throws Exception {
         // A property that can be written can always be read.
         assertAllowed(READABLE, component, name);
@@ -93,12 +97,14 @@ final class Members {
         throw newException(component, name);
     }
 
+    // Writes a property that is on the list, on a control that takes input.
     static void set(Component component, String name, Object value) throws Exception {
         assertAllowed(WRITABLE, component, name);
         ComponentTree.assertInteractable(component);
         invoke(component, "set" + Character.toUpperCase(name.charAt(0)) + name.substring(1), Arrays.asList(value));
     }
 
+    // Refuses everything that is not on the list for the type of the control.
     private static void assertAllowed(Map<Class<?>, List<String>> allowed, Component component, String name) {
         for (Map.Entry<Class<?>, List<String>> entry : allowed.entrySet()) {
             if (entry.getKey().isInstance(component) && entry.getValue().contains(name)) {
@@ -109,6 +115,7 @@ final class Members {
         throw newException(component, name);
     }
 
+    // Finds the overload that takes these arguments and calls it.
     private static Object invoke(Component component, String name, List<Object> arguments) throws Exception {
         for (Method method : component.getClass().getMethods()) {
             // The class of the application can be hidden from this one, so call the declaration of Swing.
@@ -116,11 +123,14 @@ final class Members {
                 continue;
             }
 
+            // JSON knows fewer types than Java, so try to fit the values to this overload.
             Object[] values = convert(method.getParameterTypes(), arguments);
+
             if (values == null) {
                 continue;
             }
 
+            // Return only plain values, because a control cannot travel to the driver.
             try {
                 Object result = getSwingMethod(component.getClass(), method).invoke(component, values);
 
@@ -141,11 +151,14 @@ final class Members {
             "'" + name + "' does not take these arguments: " + arguments + ".");
     }
 
+    // Finds the method in a public class of Swing, because Java refuses calls through hidden classes.
     private static Method getSwingMethod(Class<?> type, Method method) throws NoSuchMethodException {
         Method found = method;
 
         for (Class<?> current = type; current != null; current = current.getSuperclass()) {
-            if (current.getName().startsWith("javax.swing.") && java.lang.reflect.Modifier.isPublic(current.getModifiers())) {
+            boolean isSwing = current.getName().startsWith("javax.swing.");
+
+            if (isSwing && java.lang.reflect.Modifier.isPublic(current.getModifiers())) {
                 found = current.getMethod(method.getName(), method.getParameterTypes());
                 break;
             }
@@ -173,6 +186,7 @@ final class Members {
         return values;
     }
 
+    // Names the member and the type, so the caller sees what does not fit.
     private static EngineException newException(Component component, String name) {
         return new EngineException(EngineException.UNSUPPORTED,
             "'" + name + "' cannot be used on a " + ComponentReader.getType(component) + ".");

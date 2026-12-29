@@ -26,9 +26,9 @@ public static class InputActionsFactory
     private const char FirstSpecialKey = '\uE000';
     private const char LastSpecialKey = '\uF8FF';
 
-    // The special keys Java has no use for: Cancel, Pause, the separators of the number block, Meta and others.
-    private const string UnsupportedKeys = "\uE001\uE00B\uE018\uE019\uE024\uE025\uE026\uE027\uE028\uE029\uE03D\uE040"
-        + "\uE053\uE054\uE055\uE056\uE057\uE058\uE059\uE05A\uE05B\uE05C\uE05D";
+    // The special keys Java has no use for: Cancel, Pause, the separators of the number block and others.
+    private const string UnsupportedKeys = "\uE001\uE00B\uE018\uE019\uE024\uE025\uE026\uE027\uE028\uE029\uE040"
+        + "\uE054\uE055\uE056\uE057\uE058\uE059\uE05A\uE05B\uE05C\uE05D";
     #endregion
 
     #region *** Methods      ***
@@ -44,7 +44,11 @@ public static class InputActionsFactory
         ActionsModel model
     )
     {
-        if (model?.Actions is null || model.Actions.Any(i => i?.Actions is null || i.Actions.Contains(null)))
+        // Refuse an incomplete request before anything is sent, so no key stays pressed.
+        var isIncomplete = model?.Actions is null
+            || model.Actions.Any(i => i?.Actions is null || i.Actions.Contains(null));
+
+        if (isIncomplete)
         {
             throw NewInvalidException("The request has no list of actions.");
         }
@@ -52,6 +56,7 @@ public static class InputActionsFactory
         var ticks = new List<(IReadOnlyList<Dictionary<string, object>>, TimeSpan)>();
         var tickCount = model.Actions.Select(i => i.Actions.Length).DefaultIfEmpty(0).Max();
 
+        // Take one action of every source per tick, which is how the protocol plays them together.
         for (var tick = 0; tick < tickCount; tick++)
         {
             // A source with fewer actions rests during the later ticks.
@@ -62,6 +67,7 @@ public static class InputActionsFactory
             {
                 var action = source.Actions[tick];
 
+                // The longest pause of a tick counts, and a pause sends nothing.
                 if (action.Type == "pause")
                 {
                     pause = Math.Max(pause, GetDuration(action));
@@ -88,6 +94,7 @@ public static class InputActionsFactory
     // Reads the one key of an action.
     private static string GetKey(ActionModel action)
     {
+        // Accept one character, because a longer text belongs to the route that types.
         if (action.Value is not { Length: 1 })
         {
             throw NewInvalidException($"The action '{action.Type}' needs exactly one key in 'value'.");
@@ -95,6 +102,7 @@ public static class InputActionsFactory
 
         var key = action.Value[0];
 
+        // Refuse special keys that Java does not have, instead of typing a strange character.
         return key is >= FirstSpecialKey and <= LastSpecialKey && UnsupportedKeys.Contains(key)
             ? throw NewUnsupportedException($"The key U+{(int)key:X4} is not supported.")
             : action.Value;
@@ -105,11 +113,13 @@ public static class InputActionsFactory
     {
         const string viewport = "viewport";
 
+        // The protocol names the viewport when the request names no origin.
         if (action.Origin is not { } origin || origin.ValueKind == JsonValueKind.Null)
         {
             return viewport;
         }
 
+        // An element arrives as an object with one fixed member.
         if (origin.ValueKind == JsonValueKind.Object && origin.TryGetProperty(
             ElementKey,
             out var element
@@ -122,6 +132,7 @@ public static class InputActionsFactory
             ? origin.GetString()
             : null;
 
+        // Every other text is a mistake of the client.
         return text is viewport or "pointer"
             ? text
             : throw NewInvalidException("The origin must be 'viewport', 'pointer' or an element.");
@@ -166,11 +177,16 @@ public static class InputActionsFactory
     // Creates one step. The kind of the source decides which actions it can have.
     private static Dictionary<string, object> NewStep(ActionSourceModel source, ActionModel action)
     {
-        if (source.Type == "pointer" && source.Parameters?.PointerType is not (null or "mouse"))
+        // Swing knows only the mouse, so touch and pen have to be refused.
+        var isOtherPointer = source.Type == "pointer"
+            && source.Parameters?.PointerType is not (null or "mouse");
+
+        if (isOtherPointer)
         {
             throw NewUnsupportedException($"The pointer '{source.Parameters.PointerType}' is not supported.");
         }
 
+        // Turn each allowed pair into a step of the agent, and refuse the rest.
         return (source.Type, action.Type) switch
         {
             ("key", "keyDown" or "keyUp") => new Dictionary<string, object>

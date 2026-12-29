@@ -24,6 +24,7 @@ public final class AgentBootstrap {
     /** Kept for the life of the JVM, so a second load talks to the engine that already runs. */
     private static ClassLoader engineLoader;
 
+    // Holds only static members, so nobody creates one.
     private AgentBootstrap() {
     }
 
@@ -37,6 +38,7 @@ public final class AgentBootstrap {
         start(connectionFile);
     }
 
+    // Loads the engine once and connects it. A failure stays silent, because the application has to go on.
     private static synchronized void start(String connectionFile) {
         try {
             if (engineLoader == null) {
@@ -52,6 +54,7 @@ public final class AgentBootstrap {
         }
     }
 
+    // Loads the engine and Jemmy apart from the application, so their versions cannot clash with its own.
     private static ClassLoader newEngineLoader() throws Exception {
         File folder = new File(AgentBootstrap.class.getProtectionDomain().getCodeSource().getLocation().toURI())
             .getParentFile();

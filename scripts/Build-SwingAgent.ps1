@@ -11,10 +11,10 @@
     The script writes only below java\build and artifacts and changes no setting of the machine.
 
 .PARAMETER JdkPath
-    The 64-bit JDK that compiles; version 17 or newer. Defaults to the JAVA_HOME environment variable.
+    The JDK that compiles; version 17 or newer, with the architecture of this machine. Defaults to the JAVA_HOME environment variable.
 
 .PARAMETER JdkPathX86
-    A 32-bit JDK; version 9 or newer. It gives the attach helper a second runtime, which attaches to 32-bit
+    A 32-bit JDK for Windows; version 13 or newer. It gives the attach helper a second runtime, which attaches to 32-bit
     applications. Without it the driver needs a configured 32-bit runtime for them.
 
 .PARAMETER Force
@@ -40,7 +40,7 @@
     System.IO.FileInfo. One object per jar.
 
 .NOTES
-    Runs on Windows PowerShell 5.1 and on pwsh. The first run needs git and network access to github.com.
+    Runs on Windows PowerShell 5.1, and on pwsh on Windows, Linux and Mac. The first run needs git and network access to github.com.
 #>
 #Requires -Version 5.1
 [CmdletBinding(PositionalBinding = $false)]
@@ -286,15 +286,19 @@ function New-JavaArchive {
 if ([string]::IsNullOrEmpty($JdkPath)) {
     $JdkPath = $env:JAVA_HOME
 }
-$compilerPath = 'javac.exe'
+$programSuffix = ''
+if ([System.IO.Path]::DirectorySeparatorChar -eq '\') {
+    $programSuffix = '.exe'
+}
+$compilerPath = "javac$programSuffix"
 if (-not [string]::IsNullOrEmpty($JdkPath)) {
-    $compilerPath = Join-Path -Path $JdkPath -ChildPath 'bin\javac.exe'
+    $compilerPath = Join-Path -Path $JdkPath -ChildPath "bin/javac$programSuffix"
 }
 if (-not (Test-Path -LiteralPath $compilerPath -PathType Leaf)) {
     $message = "No JDK was found in '$JdkPath'. Give the folder of a JDK 17 or newer with -JdkPath."
     throw [System.IO.FileNotFoundException]::new($message)
 }
-$archiverPath = Join-Path -Path $JdkPath -ChildPath 'bin\jar.exe'
+$archiverPath = Join-Path -Path $JdkPath -ChildPath "bin/jar$programSuffix"
 
 New-Item -ItemType Directory -Path $buildPath, $agentPath, $fixturePath, $simulatorPath -Force | Out-Null
 Save-JemmySource -Path $jemmyPath -Commit $jemmyCommit
@@ -332,7 +336,7 @@ if (-not $isJemmyCurrent) {
 $strictArguments = @('--release', '8', '-Xlint:all,-options', '-Werror')
 $bootstrapParameters = @{
     Name = 'bootstrap'
-    SourcePath = Join-Path -Path $sourceRootPath -ChildPath 'bootstrap\src'
+    SourcePath = Join-Path -Path $sourceRootPath -ChildPath 'bootstrap/src'
     ArchivePath = Join-Path -Path $agentPath -ChildPath 'swing-agent.jar'
     CompilerArgument = $strictArguments
     Manifest = @('Premain-Class: g4.swing.bootstrap.AgentBootstrap', 'Agent-Class: g4.swing.bootstrap.AgentBootstrap')
@@ -341,7 +345,7 @@ New-JavaArchive @bootstrapParameters
 
 $engineParameters = @{
     Name = 'engine'
-    SourcePath = Join-Path -Path $sourceRootPath -ChildPath 'engine\src'
+    SourcePath = Join-Path -Path $sourceRootPath -ChildPath 'engine/src'
     ArchivePath = Join-Path -Path $agentPath -ChildPath 'swing-agent-engine.jar'
     CompilerArgument = $strictArguments + @('-classpath', $jemmyArchivePath)
 }
@@ -350,7 +354,7 @@ New-JavaArchive @engineParameters
 # The attach interface is no part of the Java 8 platform, so --release cannot be used for this one jar.
 $attachParameters = @{
     Name = 'attach'
-    SourcePath = Join-Path -Path $sourceRootPath -ChildPath 'attach\src'
+    SourcePath = Join-Path -Path $sourceRootPath -ChildPath 'attach/src'
     ArchivePath = Join-Path -Path $agentPath -ChildPath 'swing-attach.jar'
     CompilerArgument = @('-source', '8', '-target', '8', '-Xlint:-options')
     Manifest = @('Main-Class: g4.swing.attach.AttachMain')
@@ -359,7 +363,7 @@ New-JavaArchive @attachParameters
 
 $fixtureParameters = @{
     Name = 'fixture'
-    SourcePath = Join-Path -Path $sourceRootPath -ChildPath 'fixture\src'
+    SourcePath = Join-Path -Path $sourceRootPath -ChildPath 'fixture/src'
     ArchivePath = Join-Path -Path $fixturePath -ChildPath 'swing-fixture.jar'
     CompilerArgument = $strictArguments
     Manifest = @('Main-Class: g4.swing.fixture.Main')
@@ -368,15 +372,15 @@ New-JavaArchive @fixtureParameters
 
 $simulatorParameters = @{
     Name = 'simulator'
-    SourcePath = Join-Path -Path $sourceRootPath -ChildPath 'simulator\src'
+    SourcePath = Join-Path -Path $sourceRootPath -ChildPath 'simulator/src'
     ArchivePath = Join-Path -Path $simulatorPath -ChildPath 'swing-simulator.jar'
     CompilerArgument = $strictArguments
     Manifest = @('Main-Class: g4.swing.simulator.Simulator')
 }
 New-JavaArchive @simulatorParameters
 
-# Attaching needs a runtime of the same bitness as the application, so each JDK gives one.
-$runtimes = @(@{ Folder = 'attach-x64'; JdkPath = $JdkPath })
+# Attaching needs a runtime of the same architecture as the application, so each JDK gives one.
+$runtimes = @(@{ Folder = 'attach'; JdkPath = $JdkPath })
 if (-not [string]::IsNullOrEmpty($JdkPathX86)) {
     $runtimes += @{ Folder = 'attach-x86'; JdkPath = $JdkPathX86 }
 }
@@ -390,8 +394,8 @@ foreach ($runtime in $runtimes) {
 
     # Only two modules are needed to attach, which keeps the runtime small.
     Remove-BuildDirectory -Path $runtimePath
-    Invoke-NativeTool -Path (Join-Path -Path $runtime.JdkPath -ChildPath 'bin\jlink.exe') -ArgumentList @(
-        '--add-modules', 'java.base,jdk.attach', '--strip-debug', '--no-header-files', '--no-man-pages',
+    Invoke-NativeTool -Path (Join-Path -Path $runtime.JdkPath -ChildPath "bin/jlink$programSuffix") -ArgumentList @(
+        '--add-modules', 'java.base,jdk.attach', '--strip-java-debug-attributes', '--no-header-files', '--no-man-pages',
         '--output', $runtimePath
     )
 }

@@ -1,0 +1,65 @@
+{
+    "name": "g4-swing-inspector",
+    "productName": "G4 Swing Inspector",
+    "version": "0.0.0",
+    "private": true,
+    "description": "Inspects Java Swing applications through the G4 Swing driver.",
+    "author": "g4-api",
+    "homepage": "https://github.com/g4-api/swing-driver-server",
+    "license": "Apache-2.0",
+    "main": "src/main/main.js",
+    "scripts": {
+        "start": "electron .",
+        "test": "node --test \"test/*.test.mjs\"",
+        "test:window": "electron test/window/run.cjs",
+        "test:package": "node test/package/run.mjs"
+    },
+    "devDependencies": {
+        "electron": "^45.8.2",
+        "electron-builder": "^26.18.0"
+    },
+    "allowScripts": {
+        "electron": true
+    },
+    "build": {
+        "appId": "com.g4.swing-inspector",
+        "copyright": "Copyright © G4",
+        "npmRebuild": false,
+        "directories": {
+            "buildResources": "build",
+            "output": "../../artifacts/publish/electron"
+        },
+        "files": [
+            "src/**/*",
+            "package.json"
+        ],
+        "extraResources": [
+            {
+                "from": "../../artifacts/publish/inspector-driver",
+                "to": "driver"
+            }
+        ],
+        "electronFuses": {
+            "enableNodeCliInspectArguments": false,
+            "enableNodeOptionsEnvironmentVariable": false,
+            "onlyLoadAppFromAsar": true,
+            "runAsNode": false
+        },
+        "linux": {
+            "category": "Development",
+            "icon": "build/icon.png",
+            "target": "dir"
+        },
+        "mac": {
+            "category": "public.app-category.developer-tools",
+            "icon": "build/icon.png",
+            "identity": "-",
+            "hardenedRuntime": false,
+            "target": "dir"
+        },
+        "win": {
+            "icon": "build/icon.ico",
+            "target": "dir"
+        }
+    }
+}

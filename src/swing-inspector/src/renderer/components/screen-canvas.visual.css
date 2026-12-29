@@ -1,0 +1,26 @@
+.screen-canvas {
+    background: var(--screen-canvas-background);
+    border: var(--screen-canvas-border);
+}
+
+.screen-canvas__frame {
+    outline: var(--screen-canvas-frame-width) solid var(--screen-canvas-selection);
+}
+
+.screen-canvas__frame--match {
+    outline-color: var(--screen-canvas-match);
+}
+
+.screen-canvas__stage {
+    cursor: crosshair;
+}
+
+.screen-canvas__tag {
+    background: var(--screen-canvas-selection);
+    color: var(--screen-canvas-tag-text);
+    font-family: var(--screen-canvas-font);
+}
+
+.screen-canvas__tag--match {
+    background: var(--screen-canvas-match);
+}

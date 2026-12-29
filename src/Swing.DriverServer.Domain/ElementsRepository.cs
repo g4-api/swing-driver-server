@@ -12,7 +12,7 @@ namespace Swing.DriverServer.Domain;
 /// </summary>
 /// <remarks>
 /// The reference of the agent is the element identifier of the client. The agent alone knows whether the control
-/// still exists, so the driver keeps no list that could be out of date.
+/// still exists, so the driver keeps no list that can be out of date.
 /// </remarks>
 /// <param name="sessions">The open sessions.</param>
 public class ElementsRepository(SessionsRepository sessions)
@@ -56,6 +56,7 @@ public class ElementsRepository(SessionsRepository sessions)
     {
         ElementLocator.AssertLocator(locator);
 
+        // XPath can leave the element that a search starts at, so it reads its own part of the tree.
         if (locator.Using == ElementLocator.Xpath)
         {
             return await FindByXpathAsync(
@@ -89,6 +90,7 @@ public class ElementsRepository(SessionsRepository sessions)
         CancellationToken cancellationToken
     )
     {
+        // Read the tree of this moment, because the application can change between two requests.
         var nodes = await GetTreeAsync(session, element, cancellationToken).ConfigureAwait(false);
 
         return element is null
@@ -180,6 +182,7 @@ public class ElementsRepository(SessionsRepository sessions)
             ? null
             : string.Concat(model.Value));
 
+        // Refuse a missing text, because an empty one is allowed and types nothing.
         if (text is null)
         {
             const string message = "The request has no text.";
@@ -210,6 +213,7 @@ public class ElementsRepository(SessionsRepository sessions)
         // Compile first, so a mistake in the expression costs no call.
         var search = new XpathSearch(locator, isNested: parent is not null);
 
+        // Search everything when the request starts at no element.
         if (parent is null)
         {
             var windows = await GetTreeAsync(
@@ -224,6 +228,7 @@ public class ElementsRepository(SessionsRepository sessions)
         // Read the parent in any case. The agent reports it here when it no longer exists.
         var nodes = await GetTreeAsync(session, parent, cancellationToken).ConfigureAwait(false);
 
+        // Read the whole tree only for a locator that leaves its element, because it takes longer.
         if (search.IsTreeRequired)
         {
             nodes = await GetTreeAsync(

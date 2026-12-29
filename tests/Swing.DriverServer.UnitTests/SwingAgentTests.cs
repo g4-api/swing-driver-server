@@ -16,7 +16,6 @@ using Swing.DriverServer.Models;
 namespace Swing.DriverServer.UnitTests;
 
 [TestClass]
-[OSCondition(OperatingSystems.Windows)]
 [TestCategory("SwingAgent")]
 [TestCategory("UnitTest")]
 public class SwingAgentTests
@@ -32,7 +31,7 @@ public class SwingAgentTests
     [TestMethod(DisplayName = "Verify that a connection with a wrong token is closed and the agent still connects.")]
     public async Task ConnectAgentWrongTokenTest()
     {
-        // Arrange: listen as for a new session and read what the agent would read.
+        // Arrange: listen as for a new session and read what the agent reads.
         using var listener = new SwingAgentListener();
         var (port, token) = ReadConnectionFile(listener.ConnectionFile);
         var connection = listener.ConnectAgentAsync(TestContext.CancellationToken);
@@ -158,6 +157,8 @@ public class SwingAgentTests
     private static async Task<TcpClient> ConnectAsync(int port, string token)
     {
         var client = new TcpClient();
+
+        // Connect as the agent does and greet with the secret.
         await client.ConnectAsync(IPAddress.Loopback, port);
         await WriteAsync(
             client,
@@ -179,6 +180,8 @@ public class SwingAgentTests
         using var listener = new SwingAgentListener();
         var (port, token) = ReadConnectionFile(listener.ConnectionFile);
         var connection = listener.ConnectAgentAsync(CancellationToken.None);
+
+        // Connect a stand-in for the application, so the test controls every answer.
         var application = await ConnectAsync(port, token);
 
         return (application, await connection.WaitAsync(Timeout));

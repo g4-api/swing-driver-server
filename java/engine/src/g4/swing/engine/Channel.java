@@ -6,6 +6,9 @@ import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.lang.management.ManagementFactory;
+import java.lang.management.RuntimeMXBean;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.net.InetAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
@@ -36,8 +39,12 @@ final class Channel {
         ExecutorService workers = Executors.newCachedThreadPool(work -> {
             Thread thread = new Thread(work, "g4-swing-agent-worker");
             thread.setDaemon(true);
+
             return thread;
         });
+
+        // Prepare the greeting before connecting, because the driver drops a caller that stays silent.
+        Map<String, Object> hello = newHello();
 
         try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), port)) {
             socket.setTcpNoDelay(true);
@@ -46,7 +53,7 @@ final class Channel {
             Writer writer = new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8);
 
             // The token proves to the driver that this is the application it asked for.
-            write(writer, newHello());
+            write(writer, hello);
 
             for (String line = reader.readLine(); line != null; line = reader.readLine()) {
                 String request = line;
@@ -57,17 +64,46 @@ final class Channel {
         }
     }
 
+    // The first message proves with the secret that this is the right application, and describes its JVM.
     private Map<String, Object> newHello() {
         Map<String, Object> hello = new LinkedHashMap<>();
         hello.put("token", token);
-        // The name of the runtime is "processId@machine" on every JVM since Java 5; ProcessHandle needs Java 9.
-        hello.put("processId", Long.valueOf(ManagementFactory.getRuntimeMXBean().getName().split("@")[0]));
+        hello.put("processId", getProcessId());
         hello.put("javaVersion", System.getProperty("java.version"));
         hello.put("architecture", System.getProperty("os.arch"));
 
         return hello;
     }
 
+    // Reads the number of this process. The usual way, the name of the runtime, also looks up the network name of the
+    // computer, and that takes many seconds on a Mac whose name the network does not know.
+    private static Long getProcessId() {
+        // Java 9 and later have a class for it, which code for Java 8 can only reach by name.
+        try {
+            Class<?> type = Class.forName("java.lang.ProcessHandle");
+
+            return (Long) type.getMethod("pid").invoke(type.getMethod("current").invoke(null));
+        } catch (ReflectiveOperationException e) {
+            // This is Java 8, which has the number only inside the runtime bean.
+        }
+
+        RuntimeMXBean runtime = ManagementFactory.getRuntimeMXBean();
+
+        try {
+            Field field = runtime.getClass().getDeclaredField("jvm");
+            field.setAccessible(true);
+            Object machine = field.get(runtime);
+            Method method = machine.getClass().getDeclaredMethod("getProcessId");
+            method.setAccessible(true);
+
+            return Long.valueOf(((Number) method.invoke(machine)).longValue());
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            // A JVM of another maker can look different inside. The slow way works on all of them.
+            return Long.valueOf(runtime.getName().split("@")[0]);
+        }
+    }
+
+    // Answers one request. Every failure becomes an answer too, so the driver never waits in vain.
     private void answer(Writer writer, String line) {
         Map<String, Object> response = new LinkedHashMap<>();
 
@@ -89,6 +125,7 @@ final class Channel {
         }
     }
 
+    // The driver translates the code, and the message is for people.
     private static Map<String, Object> newError(String code, String message) {
         Map<String, Object> error = new LinkedHashMap<>();
         error.put("code", code);

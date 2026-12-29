@@ -47,25 +47,32 @@ final class ComponentActions {
 
         if (ComponentTree.isMenuItem(component)) {
             new MenuActions(registry).choose((JMenuItem) component, timeout);
+
             return;
         }
 
         // An item without a place to click is selected by its control.
+        // Some items have no place on the screen, such as the entries of a closed combo box.
         Item selected = EventThread.call(() -> {
             Item item = Items.resolve(component, reference);
 
             return item == null || item.isPainted() ? null : item;
         }, timeout);
+
+        // Select such an item directly, because there is nothing to click.
         if (selected != null) {
             EventThread.call(() -> {
                 assertInteractable(component, selected);
+
                 return null;
             }, timeout);
             EventThread.post(selected::select);
             EventThread.waitForEvents(timeout);
+
             return;
         }
 
+        // Bring everything else into view first, so the click hits it.
         Point point = EventThread.call(() -> prepareClick(component, Items.resolve(component, reference)), timeout);
 
         // Outside the event thread the driver only posts its events, so a dialog cannot block this thread.
@@ -86,6 +93,7 @@ final class ComponentActions {
                 // A cell that takes no empty value stays open, so the text that follows can complete it.
                 ((JTable) component).getCellEditor().stopCellEditing();
             }, timeout);
+
             return;
         }
 
@@ -145,6 +153,7 @@ final class ComponentActions {
         EventThread.perform(() -> {
             if (frame == null) {
                 ComponentTree.getWindow(component).toFront();
+
                 return;
             }
 
@@ -206,6 +215,7 @@ final class ComponentActions {
         EventThread.perform(() -> {
             if (frame != null && frame.isMaximizable()) {
                 change(() -> frame.setMaximum(true));
+
                 return;
             }
 
@@ -236,6 +246,7 @@ final class ComponentActions {
         return Base64.getEncoder().encodeToString(bytes.toByteArray());
     }
 
+    // Lets the control draw itself into a picture, which also works while its window is covered.
     private static BufferedImage paint(Component component, Rectangle bounds) {
         int width = Math.max(bounds.width, 1);
         int height = Math.max(bounds.height, 1);
@@ -277,6 +288,7 @@ final class ComponentActions {
         return new Point(visible.x + visible.width / 2, visible.y + visible.height / 2);
     }
 
+    // Finds the field that takes the text, and puts its caret at the end as a person does.
     private static Component prepareTyping(Component component) {
         Component target = getInputTarget(component);
         ComponentTree.assertInteractable(target);
@@ -305,18 +317,23 @@ final class ComponentActions {
             throw new EngineException(EngineException.NOT_INTERACTABLE, "This item takes no text.");
         }
 
+        // Bring the cell into view, because its editor only opens there.
         TableItems.Cell cell = (TableItems.Cell) item;
         JTable table = cell.table;
         assertInteractable(component, cell);
         cell.reveal();
 
+        // Keep an open editor of this cell, so a second text is added to the first.
         boolean isOpen = table.isEditing() && table.getEditingRow() == cell.row
             && table.getEditingColumn() == cell.column;
+
         if (!isOpen && !table.editCellAt(cell.row, cell.column)) {
             throw new EngineException(EngineException.NOT_INTERACTABLE, "The cell is read-only.");
         }
 
+        // A check box is an editor too. Close it again, because it takes no text.
         Component editor = getInputTarget(table.getEditorComponent());
+
         if (!(editor instanceof JTextComponent)) {
             table.getCellEditor().cancelCellEditing();
             throw new EngineException(EngineException.NOT_INTERACTABLE,
@@ -326,6 +343,7 @@ final class ComponentActions {
         return editor;
     }
 
+    // A control can be enabled while one of its items is not, so both are checked.
     private static void assertInteractable(Component component, Item item) {
         ComponentTree.assertInteractable(component);
 
@@ -353,6 +371,7 @@ final class ComponentActions {
         if (component instanceof JComboBox && ((JComboBox<?>) component).isEditable()) {
             return ((JComboBox<?>) component).getEditor().getEditorComponent();
         }
+
         if (component instanceof JSpinner && ((JSpinner) component).getEditor() instanceof JSpinner.DefaultEditor) {
             return ((JSpinner.DefaultEditor) ((JSpinner) component).getEditor()).getTextField();
         }
@@ -360,12 +379,13 @@ final class ComponentActions {
         return component;
     }
 
+    // Presses and releases one key.
     private static void press(Component target, char key, int modifiers) {
         pressDown(target, key, modifiers);
         pressUp(target, key, modifiers);
     }
 
-    /** Presses a key. Sent to the control itself: the queue would drop it when no control has the focus. */
+    /** Presses a key. Sent to the control itself: the queue drops it when no control has the focus. */
     static void pressDown(Component target, char key, int modifiers) {
         markFocused(target);
         int special = KeyMap.getCode(key);
@@ -373,6 +393,7 @@ final class ComponentActions {
         char character = special == KeyEvent.VK_UNDEFINED ? key : KeyMap.getCharacter(special);
 
         send(target, KeyEvent.KEY_PRESSED, modifiers, code, character);
+
         if (character != KeyEvent.CHAR_UNDEFINED) {
             send(target, KeyEvent.KEY_TYPED, modifiers, KeyEvent.VK_UNDEFINED, character);
         }
@@ -394,6 +415,7 @@ final class ComponentActions {
         }
     }
 
+    // Releases a key with the same code that pressing it used.
     static void pressUp(Component target, char key, int modifiers) {
         int special = KeyMap.getCode(key);
         int code = special == KeyEvent.VK_UNDEFINED ? KeyEvent.getExtendedKeyCodeForChar(key) : special;
@@ -401,6 +423,7 @@ final class ComponentActions {
         send(target, KeyEvent.KEY_RELEASED, modifiers, code, character);
     }
 
+    // Sends a key to the control itself, so it arrives without the keyboard focus.
     private static void send(Component target, int id, int modifiers, int code, char character) {
         target.dispatchEvent(new KeyEvent(target, id, System.currentTimeMillis(), modifiers, code, character));
     }

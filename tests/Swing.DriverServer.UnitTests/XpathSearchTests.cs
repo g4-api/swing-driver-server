@@ -8,7 +8,6 @@ using Swing.DriverServer.Models;
 namespace Swing.DriverServer.UnitTests;
 
 [TestClass]
-[OSCondition(OperatingSystems.Windows)]
 [TestCategory("ElementLocator")]
 [TestCategory("UnitTest")]
 public class XpathSearchTests
@@ -51,7 +50,10 @@ public class XpathSearchTests
         var panel = Window.Children[1];
 
         // Act: pass what the search asks for.
-        var nodes = search.FindElements(panel.Reference, [search.IsTreeRequired ? Window : panel]);
+        var root = search.IsTreeRequired
+            ? Window
+            : panel;
+        var nodes = search.FindElements(panel.Reference, [root]);
 
         // Assert: the scope and the matches are right.
         Assert.AreEqual(isTreeRequired, search.IsTreeRequired);

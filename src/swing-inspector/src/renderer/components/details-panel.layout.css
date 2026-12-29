@@ -1,0 +1,66 @@
+.details__header {
+    flex: 1;
+    font-size: 16px;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: pre;
+}
+
+.details__id {
+    font-size: 12px;
+    line-height: 1.4;
+    margin: 0 0 12px;
+    min-height: 1.4em;
+    overflow-wrap: anywhere;
+}
+
+.details__result {
+    margin: 0 0 0 8px;
+}
+
+.locator-card {
+    align-items: center;
+    display: flex;
+    gap: 12px;
+    margin-bottom: 8px;
+    padding: 10px 12px;
+}
+
+.locator-card__body {
+    flex: 1;
+    min-width: 0;
+}
+
+.locator-card__heading {
+    display: flex;
+    font-size: 11px;
+    gap: 12px;
+    margin: 0 0 4px;
+}
+
+.locator-card__value {
+    display: block;
+    font-size: 12px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.property-table {
+    border-collapse: collapse;
+    font-size: 12px;
+    table-layout: fixed;
+    width: 100%;
+}
+
+.property-table td,
+.property-table th {
+    overflow-wrap: anywhere;
+    padding: 6px 8px;
+    text-align: left;
+    vertical-align: top;
+}
+
+.property-table th:first-child {
+    width: 34%;
+}

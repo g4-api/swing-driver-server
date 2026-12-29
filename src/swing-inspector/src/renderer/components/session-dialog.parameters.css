@@ -1,0 +1,10 @@
+/* The dialog that creates or joins a session of a driver. */
+:root {
+    --session-dialog-backdrop: rgb(0 0 0 / 60%);
+    --session-dialog-background: var(--theme-background-raised);
+    --session-dialog-border: 1px solid var(--theme-border-strong);
+    --session-dialog-divider: 1px solid var(--theme-border);
+    --session-dialog-error: var(--theme-error);
+    --session-dialog-status: var(--theme-text-muted);
+    --session-dialog-text: var(--theme-text);
+}

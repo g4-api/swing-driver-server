@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Text.Json;
 using System.Threading.Tasks;
 using System.Xml.Linq;
 using System.Xml.XPath;
@@ -17,7 +18,6 @@ using Swing.DriverServer.UnitTests.Support;
 namespace Swing.DriverServer.UnitTests;
 
 [TestClass]
-[OSCondition(OperatingSystems.Windows)]
 [TestCategory("SwingLive")]
 public class SwingSimulatorTests
 {
@@ -50,6 +50,8 @@ public class SwingSimulatorTests
         // Listen on this machine only, so a firewall never asks during a test.
         string[] arguments = [$"--SwingAgent:AgentDirectory={JavaTestEnvironment.AgentDirectory}"];
         _application = SwingDriverHost.NewApplication(arguments, url: "http://127.0.0.1:0");
+
+        // Start on a free port, so the tests never meet a driver that already runs.
         await _application.StartAsync(context.CancellationToken);
         _client = new HttpClient { BaseAddress = new Uri(_application.Urls.Single()) };
     }
@@ -85,6 +87,8 @@ public class SwingSimulatorTests
             $"/element/{await session.FindAsync("//JTextField[@name='user']")}/value",
             new { text = "anna" }
         );
+
+        // Act: type the password and press Enter.
         var password = await session.FindAsync("//JPasswordField");
         await session.SendRequestAsync($"/element/{password}/value", new { text = "secret\uE007" });
 
@@ -217,6 +221,8 @@ public class SwingSimulatorTests
         Assert.AreEqual("true", await session.GetAttributeAsync(large, "partial"));
         Assert.AreEqual("100000", await session.GetAttributeAsync(large, "rowCount"));
         Assert.AreEqual("99999-2", await session.GetTextAsync(last));
+
+        // Assert: a row behind the end is missing.
         var missing = await session.GetErrorAsync(
             $"/swing/element/{large}/cell",
             new { row = 100000 }
@@ -249,6 +255,8 @@ public class SwingSimulatorTests
             "Folder 2",
             "File 3"
         ];
+
+        // Act: open a folder that loads late, and click the file.
         var file = await session.GetElementAsync(lazy, new { path });
         await session.SendRequestAsync($"/element/{file}/click");
 
@@ -261,6 +269,8 @@ public class SwingSimulatorTests
             "Folder 2",
             "File 9"
         ];
+
+        // Act: ask for a file that does not exist.
         var missing = await session.GetErrorAsync(
             lazy,
             new
@@ -310,6 +320,8 @@ public class SwingSimulatorTests
             "Export",
             "PDF"
         ];
+
+        // Act: choose a nested item.
         await session.SendRequestAsync("/swing/menu", new { path = nested });
         Assert.AreEqual("Menu PDF", await session.GetStatusAsync());
         string[] late =
@@ -317,8 +329,12 @@ public class SwingSimulatorTests
             "Recent",
             "Order 1002"
         ];
+
+        // Act: choose an item that exists only after its menu opened.
         await session.SendRequestAsync("/swing/menu", new { path = late });
         Assert.AreEqual("Menu Order 1002", await session.GetStatusAsync());
+
+        // Act: click an item directly.
         await session.InvokeClickAsync("//JMenuItem[@text='CSV']");
         Assert.AreEqual("Menu CSV", await session.GetStatusAsync());
 
@@ -328,6 +344,8 @@ public class SwingSimulatorTests
             "File",
             "Locked"
         ];
+
+        // Act: choose a disabled item.
         var refused = await session.GetErrorAsync("/swing/menu", new { path = disabled });
         Assert.AreEqual(WebDriverErrorCodes.ElementNotInteractable, refused.Error);
         string[] unknown =
@@ -336,6 +354,8 @@ public class SwingSimulatorTests
             "Export",
             "XML"
         ];
+
+        // Act: choose an item that does not exist.
         var missing = await session.GetErrorAsync(
             "/swing/menu",
             new
@@ -352,6 +372,8 @@ public class SwingSimulatorTests
             "Help",
             "About"
         ];
+
+        // Act: open the dialog of the menu and close it.
         await session.SendRequestAsync("/swing/menu", new { path = about });
         await session.InvokeClickAsync("//JDialog//JButton[@text='OK']");
 
@@ -427,10 +449,14 @@ public class SwingSimulatorTests
             name = "value",
             value = 70
         };
+
+        // Act: write a property and read it back.
         await session.SendRequestAsync($"{slider}/property", change);
         Assert.AreEqual("Priority 70", await session.GetStatusAsync());
         var value = await session.SendRequestAsync($"{slider}/property", new { name = "value" });
         Assert.AreEqual(70, value.GetInt32());
+
+        // Act: use a method and a property that are not allowed.
         var call = await session.GetErrorAsync($"{slider}/call", new { member = "updateUI" });
         Assert.AreEqual(WebDriverErrorCodes.UnsupportedOperation, call.Error);
         var property = await session.GetErrorAsync(
@@ -445,6 +471,11 @@ public class SwingSimulatorTests
         await session.SendRequestAsync($"/element/{spinner}/value", new { text = "12\uE007" });
         Assert.AreEqual("12", await session.GetAttributeAsync(spinner, "value"));
 
+        // Assert: the main screen comes first and has a size.
+        var screen = (await session.GetAsync("/swing/screens")).EnumerateArray().First();
+        Assert.IsGreaterThan(0, screen.GetProperty("width").GetInt32());
+        Assert.IsGreaterThan(0, screen.GetProperty("height").GetInt32());
+
         // Assert: a point inside a field finds the field, and one beside the window finds nothing.
         var order = await session.FindAsync("//JTextField[@name='order']");
         var rectangle = await session.GetAsync($"/element/{order}/rect");
@@ -454,6 +485,8 @@ public class SwingSimulatorTests
             Y = rectangle.GetProperty("y").GetInt32() + 5
         };
         Assert.AreEqual(order, await session.GetElementAsync("/swing/element/at", point));
+
+        // Act: ask for a place outside the window.
         var nothing = await session.GetErrorAsync(
             "/swing/element/at",
             new
@@ -495,6 +528,8 @@ public class SwingSimulatorTests
             $"/swing/element/{tabs}/item",
             new { text = "Address" }
         );
+
+        // Act: open the tab and the one inside it.
         await session.SendRequestAsync($"/element/{address}/click");
         await session.InvokeClickAsync("//Tab[@text='City']");
 
@@ -503,6 +538,8 @@ public class SwingSimulatorTests
             "Berlin",
             await session.GetTextAsync(await session.FindAsync("//JTextField[@name='addressCity']"))
         );
+
+        // Act: click the disabled tab.
         var locked = await session.FindAsync("//Tab[@text='Locked']");
         var refused = await session.GetErrorAsync($"/element/{locked}/click", new { });
         Assert.AreEqual(WebDriverErrorCodes.ElementNotInteractable, refused.Error);
@@ -534,10 +571,15 @@ public class SwingSimulatorTests
             $"/swing/element/{entries}/item",
             new { text = "Entry 4321" }
         );
+
+        // Act: click the entry.
         await session.SendRequestAsync($"/element/{entry}/click");
         Assert.AreEqual("Entries [Entry 4321]", await session.GetStatusAsync());
 
-        // Act: click two entries while the control key is held.
+        // Act: click two entries while the key for a second selection is held. That is the command key on a Mac.
+        var modifier = OperatingSystem.IsMacOS()
+            ? "\uE03D"
+            : "\uE009";
         var second = SimulatorSession.NewOrigin(await session.FindAsync("//Item[@text='Product 4']"));
         await session.InvokeClickAsync("//Item[@text='Product 2']");
         object[] keys =
@@ -545,7 +587,7 @@ public class SwingSimulatorTests
             new
             {
                 type = "keyDown",
-                value = "\uE009"
+                value = modifier
             },
             Rest,
             Rest,
@@ -553,7 +595,7 @@ public class SwingSimulatorTests
             new
             {
                 type = "keyUp",
-                value = "\uE009"
+                value = modifier
             }
         ];
         object[] pointer =
@@ -582,6 +624,8 @@ public class SwingSimulatorTests
                 actions = pointer
             }
         ];
+
+        // Act: play both sources together.
         await session.SendRequestAsync("/actions", new { actions });
 
         // Assert: both are selected.
@@ -614,6 +658,8 @@ public class SwingSimulatorTests
         var large = (await session.GetAsync($"/element/{frame}/rect")).GetProperty("width").GetInt32();
         await session.SendRequestAsync($"/swing/element/{frame}/restore");
         var normal = (await session.GetAsync($"/element/{frame}/rect")).GetProperty("width").GetInt32();
+
+        // Act: press its button and close it.
         await session.InvokeClickAsync($"{locator}//JButton[@text='Print']");
         var printed = await session.GetStatusAsync();
         await session.SendRequestAsync($"/swing/element/{frame}/close");
@@ -674,6 +720,8 @@ public class SwingSimulatorTests
         );
     }
 
+    // Runs alone: Java gives the focus back to the previous field when another application takes it during the test.
+    [DoNotParallelize]
     [TestMethod(DisplayName = "Verify a double click, a right click, a drag, the wheel and keys, and that a wrong action sends nothing.")]
     #region *** Data Set ***
     [DataRow("8-x64")]
@@ -744,6 +792,8 @@ public class SwingSimulatorTests
             id = "wheel",
             actions = scroll
         }];
+
+        // Act: turn the wheel.
         await session.SendRequestAsync("/actions", new { actions = wheel });
         Assert.AreEqual("Wheel 3", await session.GetStatusAsync());
 
@@ -821,6 +871,8 @@ public class SwingSimulatorTests
             id = "keyboard",
             actions = chord
         }];
+
+        // Act: press the keys.
         await session.SendRequestAsync("/actions", new { actions = keyboard });
 
         // Assert: the new text replaced the old one.
@@ -906,6 +958,8 @@ public class SwingSimulatorTests
             version: "25-x64",
             screen
         );
+
+        // Arrange: read the document that the old engine searches.
         var source = await session.GetAsync("/source");
         var document = XDocument.Parse(source.GetString());
         string[] expressions =
@@ -925,6 +979,7 @@ public class SwingSimulatorTests
             "//JLabel/following-sibling::*[1]"
         ];
 
+        // Compare every locator on the same screen.
         foreach (var expression in expressions)
         {
             // Act: search with the driver.
@@ -950,8 +1005,13 @@ public class SwingSimulatorTests
 
             int[] indexes = expected.Length == 0
                 ? []
-                : [0, expected.Length - 1];
+                :
+                [
+                    0,
+                    expected.Length - 1
+                ];
 
+            // Compare the first and the last match, because every other one lies between them.
             foreach (var index in indexes)
             {
                 var reference = elements[index].EnumerateObject().Single().Value.GetString();
@@ -1083,5 +1143,10 @@ public class SwingSimulatorTests
 
         // Assert: the click arrived.
         Assert.AreEqual("Button 1 clicks 1", await session.GetStatusAsync());
+
+        // Assert: the application knows the control under the mouse, as the inspector asks for it.
+        var pointed = await session.GetAsync("/swing/element/pointer");
+        var actual = pointed.Deserialize<Dictionary<string, string>>();
+        Assert.AreEqual(pad.Values.Single(), actual.Values.Single());
     }
 }

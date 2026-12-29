@@ -33,9 +33,11 @@ final class DataScreens {
 
     private static final String[] COUNTRIES = {"Austria", "France", "Germany", "Israel", "Japan"};
 
+    // Holds only static members, so nobody creates one.
     private DataScreens() {
     }
 
+    // Creates a table that can be edited and one with 100,000 rows.
     static JComponent newTables(MainWindow window) {
         DefaultTableModel model = new DefaultTableModel(new String[] {"Order", "Country", "Quantity", "Paid"}, 0) {
             private static final long serialVersionUID = 1L;
@@ -50,6 +52,7 @@ final class DataScreens {
                 return column > 0;
             }
         };
+
         for (int i = 0; i < 60; i++) {
             model.addRow(new Object[] {String.valueOf(1001 + i), COUNTRIES[i % 5], (i * 7) % 50, i % 2 == 0});
         }
@@ -99,8 +102,10 @@ final class DataScreens {
             Layouts.scroll("largePane", large, 760, 190)));
     }
 
+    // Creates a normal tree and one whose folders load late.
     static JComponent newTrees(MainWindow window) {
         DefaultMutableTreeNode root = new DefaultMutableTreeNode("Company");
+
         for (String name : new String[] {"Sales", "Finance"}) {
             DefaultMutableTreeNode folder = new DefaultMutableTreeNode(name);
             folder.add(new DefaultMutableTreeNode(name + " report"));
@@ -112,6 +117,7 @@ final class DataScreens {
         plain.addTreeSelectionListener(e -> window.report("Node " + e.getPath().getLastPathComponent()));
 
         DefaultMutableTreeNode server = new DefaultMutableTreeNode("Server");
+
         for (int i = 1; i <= 3; i++) {
             DefaultMutableTreeNode folder = new DefaultMutableTreeNode("Folder " + i);
             folder.add(new DefaultMutableTreeNode("Loading..."));
@@ -139,6 +145,7 @@ final class DataScreens {
             Layouts.scroll("plainPane", plain, 300, 360), Layouts.scroll("lazyPane", lazy, 300, 360)));
     }
 
+    // Replaces the placeholder of a folder after a delay, as a slow server does.
     private static void load(DefaultTreeModel model, DefaultMutableTreeNode folder) {
         if (folder.getChildCount() != 1 || !folder.getFirstChild().toString().equals("Loading...")) {
             return;
@@ -146,6 +153,7 @@ final class DataScreens {
 
         Timer timer = new Timer(LOAD_TIME, e -> {
             folder.removeAllChildren();
+
             for (int i = 1; i <= 4; i++) {
                 folder.add(new DefaultMutableTreeNode("File " + i));
             }
@@ -155,8 +163,10 @@ final class DataScreens {
         timer.start();
     }
 
+    // Creates a list, a very long one and a combo box.
     static JComponent newLists(MainWindow window) {
         DefaultListModel<Integer> products = new DefaultListModel<>();
+
         for (int i = 1; i <= 50; i++) {
             products.addElement(i);
         }
@@ -179,6 +189,7 @@ final class DataScreens {
         });
 
         DefaultListModel<String> entries = new DefaultListModel<>();
+
         for (int i = 0; i < 5000; i++) {
             entries.addElement("Entry " + i);
         }

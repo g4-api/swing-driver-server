@@ -12,15 +12,18 @@ import org.netbeans.jemmy.TestOut;
 final class JemmySetup {
     private static boolean isReady;
 
+    // Holds only static members, so nobody creates one.
     private JemmySetup() {
     }
 
+    // Reads the version, which also proves that Jemmy loads in this application.
     static synchronized String getVersion() {
         initialize();
 
         return JemmyProperties.getMajorVersion() + "." + JemmyProperties.getMinorVersion();
     }
 
+    // Prepares Jemmy once, before its first use.
     static synchronized void initialize() {
         if (isReady) {
             return;

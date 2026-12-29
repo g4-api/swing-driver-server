@@ -34,6 +34,9 @@ final class InputActions {
 
     private static final int WHEEL_LINES = 3;
 
+    /** The longest wait in milliseconds for a window that is just getting the focus. */
+    private static final long FOCUS_WAIT = 1000;
+
     private final ComponentRegistry registry;
     private final Set<Integer> pressedButtons = new LinkedHashSet<>();
     private final Set<Character> pressedKeys = new LinkedHashSet<>();
@@ -41,6 +44,9 @@ final class InputActions {
 
     /** The window or AWT control that receives the pointer. A pressed button keeps it until the release. */
     private Component source;
+
+    /** Where the source was when the position was found. A window that moves afterwards takes the position along. */
+    private Point sourceLocation = new Point();
     private Window window;
     private int clickCount;
     private int clickButton;
@@ -88,6 +94,7 @@ final class InputActions {
 
     /** Releases every key and button that is still pressed. */
     void release(boolean isReal, long timeout) throws Exception {
+        // Release the buttons before the keys, so a drag ends with the keys that it began with.
         for (Integer button : pressedButtons.toArray(new Integer[0])) {
             if (isReal) {
                 getRobot().mouseRelease(InputEvent.getMaskForButton(button));
@@ -102,14 +109,16 @@ final class InputActions {
                 getRobot().keyRelease(getCode(key));
                 pressedKeys.remove(key);
             } else {
-                releaseKey(key);
+                releaseKey(key, timeout);
             }
         }
 
+        // Start the next request without a memory of these clicks.
         clickCount = 0;
         EventThread.waitForEvents(timeout);
     }
 
+    // Plays one step as an event of the application, without the real mouse and keyboard.
     private void play(Map<String, Object> step, Window current, long timeout) throws Exception {
         String type = (String) step.get("type");
 
@@ -142,7 +151,7 @@ final class InputActions {
                 pressKey(((String) step.get("key")).charAt(0), timeout);
                 break;
             case "keyUp":
-                releaseKey(((String) step.get("key")).charAt(0));
+                releaseKey(((String) step.get("key")).charAt(0), timeout);
                 break;
             default:
                 throw new EngineException(EngineException.INVALID, "The step '" + type + "' is unknown.");
@@ -155,6 +164,7 @@ final class InputActions {
             Point offset = new Point(getNumber(step, "x"), getNumber(step, "y"));
             String origin = (String) step.get("origin");
             Window target = null;
+            Point targetLocation = null;
 
             if ("pointer".equals(origin)) {
                 position = new Point(position.x + offset.x, position.y + offset.y);
@@ -163,25 +173,40 @@ final class InputActions {
             } else {
                 Component component = registry.resolve(origin);
                 Point point = ComponentActions.prepareClick(component, Items.resolve(component, origin));
-                SwingUtilities.convertPointToScreen(point, component);
-                position = new Point(point.x + offset.x, point.y + offset.y);
                 target = ComponentTree.getWindow(component);
+                targetLocation = getScreenLocation(target);
+                point = SwingUtilities.convertPoint(component, point, target);
+                position = new Point(targetLocation.x + point.x + offset.x, targetLocation.y + point.y + offset.y);
             }
 
             if (pressedButtons.isEmpty()) {
-                target = target == null ? ComponentTree.getWindowAt(position, current) : target;
-                window = target == null ? current : target;
-                source = getSource(window, position);
+                Window found = target == null ? ComponentTree.getWindowAt(position, current) : target;
+                window = found == null ? current : found;
             }
+
+            // Read the place of a window only once. Linux moves a new window while it opens, so a second read can
+            // differ from the first, and the click then lands beside the control.
+            Point windowLocation = window == target ? targetLocation : getScreenLocation(window);
+
+            if (pressedButtons.isEmpty()) {
+                source = getSource(window, new Point(position.x - windowLocation.x, position.y - windowLocation.y));
+            }
+
+            Point inside = SwingUtilities.convertPoint(source, new Point(), window);
+            sourceLocation = new Point(windowLocation.x + inside.x, windowLocation.y + inside.y);
 
             return null;
         }, timeout);
     }
 
+    // Reads the place of a window on the screen, which only a visible window has.
+    private static Point getScreenLocation(Window window) {
+        return window.isShowing() ? window.getLocationOnScreen() : window.getLocation();
+    }
+
     /** Lightweight controls get their events from the window, which also adds enter, exit and drag. */
-    private static Component getSource(Window window, Point position) {
-        Component component = SwingUtilities.getDeepestComponentAt(
-            window, position.x - window.getX(), position.y - window.getY());
+    private static Component getSource(Window window, Point inside) {
+        Component component = SwingUtilities.getDeepestComponentAt(window, inside.x, inside.y);
 
         while (component != null && component.isLightweight()) {
             component = component.getParent();
@@ -190,9 +215,11 @@ final class InputActions {
         return component == null ? window : component;
     }
 
+    // Presses a button and counts quick presses at one place, which makes a double click.
     private void pressButton(int button, long timeout) throws Exception {
         EventThread.call(() -> {
             ComponentTree.assertNotBlocked(window);
+
             return null;
         }, timeout);
 
@@ -207,6 +234,7 @@ final class InputActions {
         postMouse(MouseEvent.MOUSE_PRESSED, position, button, clickCount);
     }
 
+    // Releases a button, and adds the click when the mouse stayed in place, as Java does.
     private void releaseButton(int button) {
         if (!pressedButtons.remove(button)) {
             return;
@@ -220,77 +248,85 @@ final class InputActions {
         }
     }
 
+    // Queues a mouse event at a place of the screen for the control that takes it.
     private void postMouse(int id, Point screen, int button, int clicks) {
-        Point origin = source.isShowing() ? source.getLocationOnScreen() : new Point();
         boolean isMenuTrigger = button == MouseEvent.BUTTON3 && id == MouseEvent.MOUSE_RELEASED;
 
-        post(new MouseEvent(source, id, System.currentTimeMillis(), getModifiers(), screen.x - origin.x,
-            screen.y - origin.y, clicks, isMenuTrigger, button));
+        post(new MouseEvent(source, id, System.currentTimeMillis(), getModifiers(), screen.x - sourceLocation.x,
+            screen.y - sourceLocation.y, clicks, isMenuTrigger, button));
     }
 
+    // Turns pixels into notches of the wheel, which is all that Java knows.
     private void scroll(int distance, int modifiers) {
         if (distance == 0) {
             return;
         }
 
-        // A short distance is still one notch, because half a notch would do nothing.
+        // A short distance is still one notch, because half a notch does nothing.
         int notches = (int) (Math.signum(distance) * Math.max(Math.round(Math.abs(distance) / WHEEL_NOTCH), 1));
-        Point origin = source.getLocationOnScreen();
         post(new MouseWheelEvent(source, MouseEvent.MOUSE_WHEEL, System.currentTimeMillis(),
-            getModifiers() | modifiers, position.x - origin.x, position.y - origin.y, 0, false,
-            MouseWheelEvent.WHEEL_UNIT_SCROLL, WHEEL_LINES, notches));
+            getModifiers() | modifiers, position.x - sourceLocation.x, position.y - sourceLocation.y, 0,
+            false, MouseWheelEvent.WHEEL_UNIT_SCROLL, WHEEL_LINES, notches));
     }
 
+    // Presses a key, unless a modal dialog blocks the window.
     private void pressKey(char key, long timeout) throws Exception {
         EventThread.call(() -> {
             ComponentTree.assertNotBlocked(window);
+
             return null;
         }, timeout);
         pressedKeys.add(key);
         int modifiers = getModifiers();
-        Window target = window;
+        Component target = findFocusOwner(window, timeout);
 
         if (KeyMap.getModifier(key) != 0) {
             EventThread.post(() -> sendModifier(target, KeyEvent.KEY_PRESSED, key, modifiers));
         } else {
-            EventThread.post(() -> ComponentActions.pressDown(getFocusOwner(target), key, modifiers));
+            EventThread.post(() -> ComponentActions.pressDown(target, key, modifiers));
         }
     }
 
-    private void releaseKey(char key) {
+    // Releases a key that is down, and ignores any other.
+    private void releaseKey(char key, long timeout) throws Exception {
         if (!pressedKeys.remove(key)) {
             return;
         }
 
         int modifiers = getModifiers();
-        Window target = window;
+        Component target = findFocusOwner(window, timeout);
 
         if (KeyMap.getModifier(key) != 0) {
             EventThread.post(() -> sendModifier(target, KeyEvent.KEY_RELEASED, key, modifiers));
         } else {
-            EventThread.post(() -> ComponentActions.pressUp(getFocusOwner(target), key, modifiers));
+            EventThread.post(() -> ComponentActions.pressUp(target, key, modifiers));
         }
     }
 
-    private static void sendModifier(Window window, int id, char key, int modifiers) {
-        Component target = getFocusOwner(window);
+    // Sends Shift, Control, Alt or Meta alone, for controls that watch these keys.
+    private static void sendModifier(Component target, int id, char key, int modifiers) {
         target.dispatchEvent(new KeyEvent(target, id, System.currentTimeMillis(), modifiers,
             KeyMap.getModifierCode(key), KeyEvent.CHAR_UNDEFINED));
     }
 
-    /** The control that has the focus inside the window, also while another application has the keyboard. */
-    private static Component getFocusOwner(Window window) {
-        Component owner = window.getMostRecentFocusOwner();
+    /**
+     * The control that has the focus inside the window, also while another application has the keyboard. While a window
+     * is getting the focus Java names no control for a moment, and a key that goes to the window instead is lost.
+     */
+    private static Component findFocusOwner(Window window, long timeout) throws Exception {
+        Component owner = Wait.until(() -> EventThread.call(window::getMostRecentFocusOwner, timeout), FOCUS_WAIT);
 
         return owner == null ? window : owner;
     }
 
+    // Collects the keys and buttons that are down, because every event carries them.
     private int getModifiers() {
         int modifiers = 0;
 
         for (char key : pressedKeys) {
             modifiers |= KeyMap.getModifier(key);
         }
+
         for (int button : pressedButtons) {
             modifiers |= InputEvent.getMaskForButton(button);
         }
@@ -298,10 +334,12 @@ final class InputActions {
         return modifiers;
     }
 
+    // Uses the queue of the application, so the events keep their order.
     private static void post(InputEvent event) {
         Toolkit.getDefaultToolkit().getSystemEventQueue().postEvent(event);
     }
 
+    // Plays one step with the real mouse and keyboard of the computer.
     private void playReal(Map<String, Object> step, Window current, long timeout) throws Exception {
         String type = (String) step.get("type");
 
@@ -309,6 +347,7 @@ final class InputActions {
         takeFocus(window, timeout);
 
         Robot device = getRobot();
+
         switch (type) {
             case "pointerMove":
                 locate(step, current, timeout);
@@ -346,6 +385,7 @@ final class InputActions {
         EventThread.waitForEvents(timeout);
     }
 
+    // Presses a real key, and says which character the keyboard does not have.
     private static void pressRealKey(Robot device, char key) {
         try {
             device.keyPress(getCode(key));
@@ -355,6 +395,7 @@ final class InputActions {
         }
     }
 
+    // Brings the window to the front, because real input goes to whatever is there.
     private static void takeFocus(Window window, long timeout) throws Exception {
         if (window.isActive() || window.getType() == Window.Type.POPUP) {
             return;
@@ -364,6 +405,7 @@ final class InputActions {
             ComponentTree.assertNotBlocked(window);
             window.toFront();
             window.requestFocus();
+
             return null;
         }, timeout);
 
@@ -373,6 +415,7 @@ final class InputActions {
         }
     }
 
+    // Creates the robot only when real input is wanted, because it needs a screen.
     private Robot getRobot() throws AWTException {
         if (robot == null) {
             if (GraphicsEnvironment.isHeadless()) {
@@ -386,6 +429,7 @@ final class InputActions {
         return robot;
     }
 
+    // Finds the key code of a special key, a modifier or a character.
     private static int getCode(char key) {
         if (KeyMap.getModifier(key) != 0) {
             return KeyMap.getModifierCode(key);
@@ -396,6 +440,7 @@ final class InputActions {
             : KeyMap.getCode(key);
     }
 
+    // A missing number counts as zero, which the protocol uses as its default.
     private static int getNumber(Map<String, Object> step, String name) {
         Object value = step.get(name);
 

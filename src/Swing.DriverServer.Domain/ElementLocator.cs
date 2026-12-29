@@ -43,7 +43,10 @@ public static partial class ElementLocator
     /// <exception cref="SwingDriverException">The locator is incomplete or not supported.</exception>
     public static void AssertLocator(LocatorModel locator)
     {
-        if (string.IsNullOrWhiteSpace(locator?.Using) || string.IsNullOrWhiteSpace(locator.Value))
+        // Check both parts here, so no request reaches the application for a locator without them.
+        var isIncomplete = string.IsNullOrWhiteSpace(locator?.Using) || string.IsNullOrWhiteSpace(locator.Value);
+
+        if (isIncomplete)
         {
             const string message = "The locator requires both 'using' and 'value'.";
             throw new SwingDriverException(
@@ -53,6 +56,7 @@ public static partial class ElementLocator
             );
         }
 
+        // Name the strategy that is not supported, such as a link text, which Swing does not have.
         if (locator.Using is not (CssSelector or Id or TagName or Xpath))
         {
             throw NewStrategyException(locator.Using);
@@ -98,14 +102,18 @@ public static partial class ElementLocator
     // Reads a selector into its parts. More of CSS has no meaning for Swing, so it is refused instead of guessed.
     private static IEnumerable<XElement> FindByCssSelector(XDocument document, string selector)
     {
+        // The short form for an id also matches the name of a control.
         if (selector.StartsWith('#'))
         {
             return FindById(document, RemoveEscapes(selector[1..]));
         }
 
-        var match = CssSelectorPattern().Match(selector);
+        var match = GetCssSelectorPattern().Match(selector);
 
-        if (!match.Success || selector.Length == 0)
+        // Say what is supported, because this is only a small part of CSS.
+        var isUnsupported = !match.Success || selector.Length == 0;
+
+        if (isUnsupported)
         {
             var message = $"The CSS selector '{selector}' is not supported. Use #id, Type, [attribute='value'] or "
                 + "Type[attribute='value'].";
@@ -124,6 +132,7 @@ public static partial class ElementLocator
         var attribute = match.Groups["attribute"].Value;
         var value = RemoveEscapes(match.Groups["value"].Value);
 
+        // The attribute is optional, so a type alone gives all controls of that type.
         return attribute.Length == 0
             ? elements
             : elements.Where(i => (string)i.Attribute(attribute) == value);
@@ -134,6 +143,7 @@ public static partial class ElementLocator
     {
         var byPath = document.Descendants().Where(i => (string)i.Attribute("id") == id).ToArray();
 
+        // A path names one control for certain, so names count only when no path matches.
         return byPath.Length > 0
             ? byPath
             : document.Descendants().Where(i => (string)i.Attribute("name") == id);
@@ -151,6 +161,7 @@ public static partial class ElementLocator
         var message = $"The locator strategy '{strategy}' is not supported. Use '{Xpath}', '{Id}', '{TagName}' or "
             + $"'{CssSelector}'.";
 
+        // List the strategies, so the reader can correct the request at once.
         return new SwingDriverException(
             WebDriverErrorCodes.InvalidArgument,
             errorKind: null,
@@ -161,16 +172,16 @@ public static partial class ElementLocator
     // Turns \' into ' and so on.
     private static string RemoveEscapes(string value)
     {
-        return CssEscapePattern().Replace(value, "$1");
+        return GetCssEscapePattern().Replace(value, "$1");
     }
 
     [GeneratedRegex(@"\\(.)", RegexOptions.CultureInvariant)]
-    private static partial Regex CssEscapePattern();
+    private static partial Regex GetCssEscapePattern();
 
     [GeneratedRegex(
         @"^(?<type>\*|[A-Za-z]\w*)?(\[\s*(?<attribute>[A-Za-z]\w*)\s*=\s*(?<quote>[""'])(?<value>(\\.|(?!\k<quote>).)*)\k<quote>\s*\])?$",
         RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture
     )]
-    private static partial Regex CssSelectorPattern();
+    private static partial Regex GetCssSelectorPattern();
     #endregion
 }

@@ -1,0 +1,18 @@
+/* The frame is outside the control, so it does not cover its border. */
+.overlay__frame {
+    outline: var(--overlay-frame-width) solid var(--overlay-selection);
+}
+
+.overlay__frame--match {
+    outline-color: var(--overlay-match);
+}
+
+.overlay__tag {
+    background: var(--overlay-selection);
+    color: var(--overlay-tag-text);
+    font-family: var(--overlay-font);
+}
+
+.overlay__tag--match {
+    background: var(--overlay-match);
+}

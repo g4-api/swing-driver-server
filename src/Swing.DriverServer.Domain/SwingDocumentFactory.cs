@@ -63,11 +63,13 @@ public static class SwingDocumentFactory
         var element = new XElement(node.Type);
         element.AddAnnotation(node);
 
+        // Write the attributes that have a value, so a locator can test whether one exists.
         foreach (var (name, value) in GetAttributes(node))
         {
             element.SetAttributeValue(name, value);
         }
 
+        // Keep the order of the application, because positions in a locator depend on it.
         foreach (var child in node.Children ?? [])
         {
             element.Add(NewElement(child));
@@ -76,7 +78,7 @@ public static class SwingDocumentFactory
         return element;
     }
 
-    // Replaces what XML forbids, such as control characters, because one of them would break the whole document.
+    // Replaces what XML forbids, such as control characters, because one of them breaks the whole document.
     private static string RemoveInvalidCharacters(string value)
     {
         const char replacement = '\uFFFD';
@@ -89,13 +91,17 @@ public static class SwingDocumentFactory
 
         var buffer = value.ToCharArray();
 
+        // Check every character, because one that XML forbids breaks the whole document.
         for (var i = 0; i < buffer.Length; i++)
         {
             // A character outside the first plane takes two places, which are valid only together.
             var isPairStart = i + 1 < value.Length && char.IsSurrogatePair(value, i);
             var isPairEnd = i > 0 && char.IsSurrogatePair(value, i - 1);
 
-            if (!isPairStart && !isPairEnd && !XmlConvert.IsXmlChar(value[i]))
+            // Replace it by a visible mark, so the length and the place of the rest stay the same.
+            var isForbidden = !isPairStart && !isPairEnd && !XmlConvert.IsXmlChar(value[i]);
+
+            if (isForbidden)
             {
                 buffer[i] = replacement;
             }

@@ -16,9 +16,11 @@ import javax.swing.table.JTableHeader;
  * after the user sorts the table or moves a column.</p>
  */
 final class TableItems {
+    // Holds only static members, so nobody creates one.
     private TableItems() {
     }
 
+    // Returns the rows, and only the visible ones of a very large table.
     static List<Row> getRows(JTable table) {
         int first = 0;
         int last = table.getRowCount() - 1;
@@ -31,6 +33,7 @@ final class TableItems {
         }
 
         List<Row> rows = new ArrayList<>();
+
         for (int i = first; i <= last; i++) {
             rows.add(new Row(table, i));
         }
@@ -38,6 +41,7 @@ final class TableItems {
         return rows;
     }
 
+    // Returns the columns in the order on the screen, which a person can change.
     static List<Column> getColumns(JTableHeader header) {
         List<Column> columns = new ArrayList<>();
 
@@ -48,6 +52,7 @@ final class TableItems {
         return columns;
     }
 
+    // Tells whether the table is too large to list all of it.
     static boolean isPartial(JTable table) {
         return (long) table.getRowCount() * table.getColumnCount() > Items.MAXIMUM_ITEMS;
     }
@@ -60,10 +65,13 @@ final class TableItems {
 
         // A row of the model that a filter hides has no place in the view.
         int modelRow = positions.get(0);
-        int row = modelRow < 0 || modelRow >= table.getModel().getRowCount() ? -1 : table.convertRowIndexToView(modelRow);
+        boolean isMissing = modelRow < 0 || modelRow >= table.getModel().getRowCount();
+        int row = isMissing ? -1 : table.convertRowIndexToView(modelRow);
+
         if (row < 0) {
             return null;
         }
+
         if (positions.size() == 1) {
             return new Row(table, row);
         }
@@ -73,6 +81,7 @@ final class TableItems {
         return column < 0 ? null : new Cell(table, row, column);
     }
 
+    // Finds a column by its place in the model, which stays when a person moves the column.
     static Item resolve(JTableHeader header, List<Integer> positions) {
         for (Column column : getColumns(header)) {
             if (positions.size() == 1 && positions.get(0) == column.getModelIndex()) {
@@ -83,6 +92,7 @@ final class TableItems {
         return null;
     }
 
+    // Returns the cell under a point, or null behind the last one.
     static Cell getCellAt(JTable table, Point point) {
         int row = table.rowAtPoint(point);
         int column = table.columnAtPoint(point);

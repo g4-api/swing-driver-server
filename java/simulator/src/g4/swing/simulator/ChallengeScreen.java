@@ -19,9 +19,11 @@ final class ChallengeScreen {
     /** The time the event thread is blocked. */
     private static final int BUSY_TIME = 1500;
 
+    // Holds only static members, so nobody creates one.
     private ChallengeScreen() {
     }
 
+    // Creates the screen with the cases that make an automation fail.
     static JComponent create(MainWindow window) {
         JButton delayed = Layouts.button("delayed", "Delayed", e -> window.report("Delayed pressed"));
         delayed.setVisible(false);
@@ -55,6 +57,7 @@ final class ChallengeScreen {
         JPanel unnamed = Layouts.row(new JTextField("one", 8), new JTextField("two", 8), new JTextField("three", 8));
 
         JPanel tall = new JPanel(new GridBagLayout());
+
         for (int i = 1; i <= 25; i++) {
             Layouts.field(tall, i, "Line " + i, Layouts.name("line" + i, new JTextField("Value " + i, 16)));
         }

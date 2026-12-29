@@ -1,0 +1,12 @@
+/* Everything about the selected control. */
+:root {
+    --details-panel-border: 1px solid var(--theme-border);
+    --details-panel-card-background: var(--theme-background-raised);
+    --details-panel-font-code: var(--theme-font-code);
+    --details-panel-font-heading: var(--theme-font-display);
+    --details-panel-label: var(--theme-text-muted);
+    --details-panel-result: var(--theme-text);
+    --details-panel-several: var(--theme-warning);
+    --details-panel-text: var(--theme-text);
+    --details-panel-unique: var(--theme-success);
+}

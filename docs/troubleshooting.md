@@ -25,7 +25,7 @@ A failure is a WebDriver error. When the cause is known, `data.swingErrorKind` n
 | `applicationClosed` | The application ended during the session | Create a new session |
 | `applicationNotStarted` | The program could not be started | Check `app`, `javaPath` and `workingDirectory` |
 | `attachRefused` | Java refused to load the agent | Start the application through the driver instead |
-| `attachRuntimeMissing` | No Java is available that can attach to an application of this bitness | Set `SwingAgent:AttachRuntimeX64` or `SwingAgent:AttachRuntimeX86` |
+| `attachRuntimeMissing` | No Java is available that can attach to an application of this bitness | Set `SwingAgent:AttachRuntime` or `SwingAgent:AttachRuntimeX86` |
 | `installationIncomplete` | The jars of the agent are missing | Unpack the release again, or set `SwingAgent:AgentDirectory` |
 | `noMatchingApplication` | No open application matches `attach` | Compare with `GET /swing/applications` |
 | `noWindow` | The application opened no window in time | Raise `startTimeout` |

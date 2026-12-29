@@ -76,6 +76,7 @@ abstract class Item {
         return new Point(visible.x + visible.width / 2, visible.y + visible.height / 2);
     }
 
+    // The part of the control that its scroll pane shows.
     private Rectangle getVisibleArea() {
         return ((javax.swing.JComponent) owner).getVisibleRect();
     }

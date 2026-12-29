@@ -1,0 +1,40 @@
+/* The fonts come with the inspector, so it looks the same on every system and needs no network. */
+@font-face { font-family: "IBM Plex Sans"; font-weight: 400; src: url("../fonts/IBMPlexSans-Regular.ttf"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 500; src: url("../fonts/IBMPlexSans-Medium.ttf"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 600; src: url("../fonts/IBMPlexSans-SemiBold.ttf"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 700; src: url("../fonts/IBMPlexSans-Bold.ttf"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; src: url("../fonts/IBMPlexMono-Regular.ttf"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 500; src: url("../fonts/IBMPlexMono-Medium.ttf"); }
+@font-face { font-family: "Chakra Petch"; font-weight: 500; src: url("../fonts/ChakraPetch-Medium.ttf"); }
+@font-face { font-family: "Chakra Petch"; font-weight: 600; src: url("../fonts/ChakraPetch-SemiBold.ttf"); }
+@font-face { font-family: "Chakra Petch"; font-weight: 700; src: url("../fonts/ChakraPetch-Bold.ttf"); }
+
+/* The G4 theme. Every component maps its own parameters to these values. */
+:root {
+    --theme-accent: #00d4ff;
+    --theme-accent-active: #00b8e0;
+    --theme-accent-hover: #00e5ff;
+    --theme-accent-subtle: rgb(0 212 255 / 14%);
+    --theme-background: #0f0f11;
+    --theme-background-hover: #232328;
+    --theme-background-raised: #151518;
+    --theme-background-top: #1c1c20;
+    --theme-border: #26262b;
+    --theme-border-strong: #34343a;
+    --theme-brand-end: #0099cc;
+    --theme-error: #ef4444;
+    --theme-font-code: "IBM Plex Mono", monospace;
+    --theme-font-display: "Chakra Petch", sans-serif;
+    --theme-font-text: "IBM Plex Sans", sans-serif;
+    --theme-match: #ca5010;
+    --theme-selection: #0078d4;
+    --theme-success: #22c55e;
+    --theme-text: #e4e4e7;
+    --theme-text-inverse: #0a0a0b;
+    --theme-text-muted: #a1a1aa;
+    --theme-text-subtle: #8a8a94;
+    --theme-text-tag: #ffffff;
+    --theme-warning: #facc15;
+
+    color-scheme: dark;
+}

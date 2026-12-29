@@ -164,6 +164,33 @@ public class ControlsController(ControlsRepository controls) : ControllerBase
         return WebDriverResponse.New(WebDriverResponse.NewElement(node));
     }
 
+    [HttpGet("element/pointer")]
+    [SwaggerOperation(Summary = Catalog.GetElementAtPointer)]
+    public async Task<IActionResult> GetElementAtPointer(
+        string session,
+        CancellationToken cancellationToken
+    )
+    {
+        var node = await controls.GetElementAtPointerAsync(
+            session,
+            cancellationToken
+        ).ConfigureAwait(false);
+
+        return WebDriverResponse.New(WebDriverResponse.NewElement(node));
+    }
+
+    [HttpGet("screens")]
+    [SwaggerOperation(Summary = Catalog.GetScreens)]
+    public async Task<IActionResult> GetScreens(string session, CancellationToken cancellationToken)
+    {
+        var screens = await controls.GetScreensAsync(
+            session,
+            cancellationToken
+        ).ConfigureAwait(false);
+
+        return WebDriverResponse.New(screens);
+    }
+
     [HttpPost("element/{element}/contextmenu")]
     [SwaggerOperation(Summary = Catalog.InvokeContextMenu)]
     public async Task<IActionResult> InvokeContextMenu(
@@ -324,6 +351,8 @@ public class ControlsController(ControlsRepository controls) : ControllerBase
         public const string FindItem = "Finds an entry of a list or a combo box, or a tab, by its text or its position.";
         public const string FindNode = "Finds a node of a tree by the texts that lead to it, and opens the folders above it.";
         public const string GetElementAt = "Finds the control or the item at a place of the screen.";
+        public const string GetElementAtPointer = "Finds the control or the item under the mouse.";
+        public const string GetScreens = "Lists the place and size of every screen, the main one first.";
         public const string InvokeContextMenu = "Opens the context menu of a control and chooses an item, in one step.";
         public const string InvokeElementMenu = "Chooses an item below a menu, a menu bar or an internal frame.";
         public const string InvokeMember = "Calls an allowed method of a control.";

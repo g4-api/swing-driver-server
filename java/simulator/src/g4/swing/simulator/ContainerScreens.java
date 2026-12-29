@@ -18,9 +18,11 @@ import javax.swing.JTextField;
  * The screens with controls that hold other controls: tabs, internal frames and context menus.
  */
 final class ContainerScreens {
+    // Holds only static members, so nobody creates one.
     private ContainerScreens() {
     }
 
+    // Creates tabs inside tabs, and one that is disabled.
     static JComponent newTabs(MainWindow window) {
         JTabbedPane inner = Layouts.name("innerTabs", new JTabbedPane());
         inner.addTab("Street", newPage("street", "Main street"));
@@ -45,6 +47,7 @@ final class ContainerScreens {
         return Layouts.screen("Tabs", "Nested tabs, a disabled tab and a name that repeats.", Layouts.stack(tabs));
     }
 
+    // Creates a page with one field.
     private static JPanel newPage(String name, String text) {
         JPanel page = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 16));
         page.add(Layouts.name(name, new JTextField(text, 20)));
@@ -52,6 +55,7 @@ final class ContainerScreens {
         return page;
     }
 
+    // Creates two internal frames with the same content.
     static JComponent newFrames(MainWindow window) {
         JDesktopPane desktop = Layouts.name("desktop", new JDesktopPane());
         desktop.setPreferredSize(new Dimension(760, 420));
@@ -77,8 +81,10 @@ final class ContainerScreens {
         return Layouts.screen("Internal frames", "Two documents inside one window.", Layouts.stack(desktop));
     }
 
+    // Creates the area with the context menu.
     static JComponent newMenus(MainWindow window) {
         JPopupMenu menu = Layouts.name("contextMenu", new JPopupMenu());
+
         for (String text : new String[] {"Copy", "Paste"}) {
             menu.add(newItem(window, text));
         }
@@ -95,6 +101,7 @@ final class ContainerScreens {
             Layouts.stack(area));
     }
 
+    // Creates an item that reports its choice.
     private static JMenuItem newItem(MainWindow window, String text) {
         JMenuItem item = new JMenuItem(text);
         item.addActionListener(e -> window.report("Context " + text));

@@ -1,0 +1,143 @@
+::-webkit-scrollbar {
+    height: 10px;
+    width: 10px;
+}
+
+::-webkit-scrollbar-corner,
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--controls-scrollbar);
+}
+
+.button {
+    background: var(--controls-background);
+    border: var(--controls-border);
+    color: var(--controls-text);
+    cursor: pointer;
+    font-family: var(--controls-font-text);
+    font-weight: 500;
+    transition: background var(--controls-transition), border-color var(--controls-transition);
+}
+
+.button:hover:enabled {
+    background: var(--controls-background-hover);
+    border-color: var(--controls-border-hover);
+}
+
+.button:disabled,
+.input:disabled {
+    cursor: default;
+    opacity: 0.45;
+}
+
+.button--primary {
+    background: var(--controls-primary-background);
+    border-color: var(--controls-primary-background);
+    color: var(--controls-primary-text);
+    font-weight: 600;
+}
+
+.button--primary:hover:enabled {
+    background: var(--controls-primary-hover);
+    border-color: var(--controls-primary-hover);
+}
+
+.button--primary:active:enabled {
+    background: var(--controls-primary-active);
+}
+
+.button:focus-visible,
+.input:focus-visible,
+.switch__input:focus-visible + .switch__track,
+.tabs__tab:focus-visible {
+    outline: var(--controls-focus-outline);
+    outline-offset: 1px;
+}
+
+.field__hint,
+.section-hint,
+.switch__hint {
+    color: var(--controls-hint);
+}
+
+.field__label {
+    color: var(--controls-label);
+}
+
+.icon {
+    fill: currentcolor;
+}
+
+.input {
+    background: var(--controls-input-background);
+    border: var(--controls-border);
+    color: var(--controls-text);
+    font-family: var(--controls-font-text);
+}
+
+.input--code {
+    font-family: var(--controls-font-code);
+}
+
+.input::placeholder {
+    color: var(--controls-hint);
+}
+
+.input:hover:enabled {
+    border-color: var(--controls-border-hover);
+}
+
+.section-title {
+    color: var(--controls-text);
+    font-family: var(--controls-font-heading);
+    font-weight: 600;
+}
+
+.switch__input {
+    cursor: pointer;
+    opacity: 0;
+}
+
+.switch__input:checked + .switch__track {
+    background: var(--controls-switch-on);
+}
+
+.switch__input:checked + .switch__track::before {
+    background: var(--controls-primary-text);
+}
+
+.switch__track {
+    background: var(--controls-switch-off);
+    transition: background var(--controls-transition);
+}
+
+.switch__track::before {
+    background: var(--controls-switch-thumb);
+    transition: transform var(--controls-transition);
+}
+
+.tabs {
+    border-bottom: var(--controls-divider);
+}
+
+.tabs__tab {
+    background: none;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    color: var(--controls-label);
+    cursor: pointer;
+    font-family: var(--controls-font-text);
+    font-weight: 500;
+}
+
+.tabs__tab:hover {
+    color: var(--controls-text);
+}
+
+.tabs__tab[aria-selected="true"] {
+    border-bottom-color: var(--controls-tab-selected);
+    color: var(--controls-text);
+}

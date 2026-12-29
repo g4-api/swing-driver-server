@@ -5,6 +5,8 @@ import java.awt.Checkbox;
 import java.awt.Component;
 import java.awt.Dialog;
 import java.awt.Frame;
+import java.awt.GraphicsDevice;
+import java.awt.GraphicsEnvironment;
 import java.awt.KeyboardFocusManager;
 import java.awt.Label;
 import java.awt.Point;
@@ -60,20 +62,26 @@ final class ComponentReader {
             : ComponentTree.getWindow(registry.resolve(windowReference));
         Window window = ComponentTree.getWindowAt(point, preferred);
 
-        if (window == null) {
-            return null;
+        return window == null
+            ? null
+            : readElementAt(window, new Point(point.x - window.getX(), point.y - window.getY()));
+    }
+
+    /**
+     * Reads the deepest control or item under the mouse, or returns null when no window of the application is there.
+     *
+     * <p>The window system answers, so a window of another program in front counts, and no scaling has to be known.</p>
+     */
+    Map<String, Object> readElementAtPointer() {
+        for (Window window : ComponentTree.getWindows()) {
+            Point point = window.getMousePosition(true);
+
+            if (point != null) {
+                return readElementAt(window, point);
+            }
         }
 
-        Component component = SwingUtilities.getDeepestComponentAt(
-            window, point.x - window.getX(), point.y - window.getY());
-        component = component == null ? window : component;
-
-        Point location = component.getLocationOnScreen();
-        Item item = Items.getItemAt(component, new Point(point.x - location.x, point.y - location.y));
-
-        return item == null
-            ? read(component, getPath(component))
-            : read(item, registry.getReference(component), getPath(component));
+        return null;
     }
 
     /** Reads an item that was just found. */
@@ -102,6 +110,25 @@ final class ComponentReader {
         return nodes;
     }
 
+    /** Reads the place and size of every screen, the main one first. */
+    List<Object> readScreens() {
+        GraphicsEnvironment environment = GraphicsEnvironment.getLocalGraphicsEnvironment();
+        GraphicsDevice main = environment.getDefaultScreenDevice();
+        List<Object> screens = new ArrayList<>();
+
+        for (GraphicsDevice device : environment.getScreenDevices()) {
+            Rectangle bounds = device.getDefaultConfiguration().getBounds();
+            Map<String, Object> screen = new LinkedHashMap<>();
+            screen.put("x", bounds.x);
+            screen.put("y", bounds.y);
+            screen.put("width", bounds.width);
+            screen.put("height", bounds.height);
+            screens.add(device.equals(main) ? 0 : screens.size(), screen);
+        }
+
+        return screens;
+    }
+
     /** Reads the open windows without their content. */
     List<Object> readWindows() {
         List<Object> nodes = new ArrayList<>();
@@ -113,6 +140,19 @@ final class ComponentReader {
         return nodes;
     }
 
+    /** Reads the deepest control or item at a place of one window. The window itself counts where it is empty. */
+    private Map<String, Object> readElementAt(Window window, Point point) {
+        Component component = SwingUtilities.getDeepestComponentAt(window, point.x, point.y);
+        component = component == null ? window : component;
+
+        Item item = Items.getItemAt(component, SwingUtilities.convertPoint(window, point, component));
+
+        return item == null
+            ? read(component, getPath(component))
+            : read(item, registry.getReference(component), getPath(component));
+    }
+
+    // Reads a control with its items first and then the controls inside it.
     private Map<String, Object> readBranch(Component component, String path) {
         Map<String, Object> node = read(component, path);
 
@@ -142,6 +182,7 @@ final class ComponentReader {
         return node;
     }
 
+    // Reads an item with the items inside it, such as the nodes of a folder.
     private Map<String, Object> readBranch(Item item, String ownerReference, String ownerPath) {
         Map<String, Object> node = read(item, ownerReference, ownerPath);
         List<Object> children = new ArrayList<>();
@@ -157,6 +198,7 @@ final class ComponentReader {
         return node;
     }
 
+    // Describes an item in the same form as a control, so locators treat both alike.
     private static Map<String, Object> read(Item item, String ownerReference, String ownerPath) {
         Map<String, Object> node = new LinkedHashMap<>();
         node.put("ref", ownerReference + Items.SEPARATOR + item.getKey());
@@ -180,7 +222,9 @@ final class ComponentReader {
         return node;
     }
 
+    // Describes a control. A value that it does not have is left out.
     private Map<String, Object> read(Component component, String path) {
+        // These facts belong to every control.
         Map<String, Object> node = new LinkedHashMap<>();
         node.put("ref", registry.getReference(component));
         node.put("id", path);
@@ -193,6 +237,7 @@ final class ComponentReader {
         node.put("enabled", component.isEnabled());
         node.put("focused", component == KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner());
 
+        // These states exist only for some types, so a locator can test whether they are there.
         if (component instanceof AbstractButton) {
             node.put("selected", ((AbstractButton) component).isSelected());
         }
@@ -231,6 +276,7 @@ final class ComponentReader {
             if (sibling == component) {
                 break;
             }
+
             if (getType(sibling).equals(type)) {
                 position++;
             }
@@ -241,7 +287,7 @@ final class ComponentReader {
 
     /** The class of Swing or AWT behind the control, so {@code class SaveButton extends JButton} is a JButton. */
     static String getType(Component component) {
-        // The icon of a minimized internal frame is a nested class, which the rule below would skip.
+        // The icon of a minimized internal frame is a nested class, which the rule below skips.
         if (component instanceof JInternalFrame.JDesktopIcon) {
             return "JDesktopIcon";
         }
@@ -270,9 +316,11 @@ final class ComponentReader {
         if (component instanceof JSlider) {
             return String.valueOf(((JSlider) component).getValue());
         }
+
         if (component instanceof JProgressBar) {
             return String.valueOf(((JProgressBar) component).getValue());
         }
+
         if (component instanceof JScrollBar) {
             return String.valueOf(((JScrollBar) component).getValue());
         }
@@ -286,6 +334,7 @@ final class ComponentReader {
             || component instanceof TextField && ((TextField) component).echoCharIsSet();
     }
 
+    // Returns the text a person sees, and never the one of a password field.
     static String getText(Component component) {
         if (isSecret(component)) {
             return null;
@@ -294,12 +343,15 @@ final class ComponentReader {
         if (component instanceof JLabel) {
             return ((JLabel) component).getText();
         }
+
         if (component instanceof AbstractButton) {
             return ((AbstractButton) component).getText();
         }
+
         if (component instanceof JTextComponent) {
             return ((JTextComponent) component).getText();
         }
+
         if (component instanceof JComboBox) {
             JComboBox<?> combo = (JComboBox<?>) component;
 
@@ -310,24 +362,31 @@ final class ComponentReader {
 
             return combo.getSelectedItem() == null ? null : combo.getSelectedItem().toString();
         }
+
         if (component instanceof Frame) {
             return ((Frame) component).getTitle();
         }
+
         if (component instanceof Dialog) {
             return ((Dialog) component).getTitle();
         }
+
         if (ComponentTree.getInternalFrame(component) != null) {
             return ComponentTree.getInternalFrame(component).getTitle();
         }
+
         if (component instanceof Label) {
             return ((Label) component).getText();
         }
+
         if (component instanceof Button) {
             return ((Button) component).getLabel();
         }
+
         if (component instanceof Checkbox) {
             return ((Checkbox) component).getLabel();
         }
+
         if (component instanceof TextComponent) {
             return ((TextComponent) component).getText();
         }
@@ -335,6 +394,7 @@ final class ComponentReader {
         return null;
     }
 
+    // Leaves out what is missing and shortens what is very long, so one control cannot fill the answer.
     private static void put(Map<String, Object> node, String name, String value) {
         if (value != null) {
             node.put(name, value.length() > MAXIMUM_TEXT ? value.substring(0, MAXIMUM_TEXT) : value);
