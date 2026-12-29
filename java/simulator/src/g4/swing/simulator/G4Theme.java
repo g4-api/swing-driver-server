@@ -39,9 +39,11 @@ final class G4Theme extends DefaultMetalTheme {
     private static final FontUIResource REGULAR = readFont("IBMPlexSans-Regular.ttf", Font.PLAIN);
     private static final FontUIResource STRONG = readFont("IBMPlexSans-SemiBold.ttf", Font.BOLD);
 
+    // Only apply creates the theme.
     private G4Theme() {
     }
 
+    // Sets the colors and fonts before the first control exists, because later ones do not reach it.
     static void apply() throws UnsupportedLookAndFeelException {
         MetalLookAndFeel.setCurrentTheme(new G4Theme());
         UIManager.setLookAndFeel(new MetalLookAndFeel());
@@ -120,16 +122,21 @@ final class G4Theme extends DefaultMetalTheme {
         defaults.put("TextArea.caretForeground", ACCENT);
     }
 
+    // Returns the font of the headings in another size.
     static Font getStrongFont(float size) {
         return STRONG.deriveFont(size);
     }
 
+    // Creates a thin line with space inside it.
     private static BorderUIResource line(Color color, int padding) {
+        int side = padding == 0 ? 0 : padding + 4;
+
         return new BorderUIResource(BorderFactory.createCompoundBorder(
             BorderFactory.createLineBorder(color),
-            BorderFactory.createEmptyBorder(padding, padding == 0 ? 0 : padding + 4, padding, padding == 0 ? 0 : padding + 4)));
+            BorderFactory.createEmptyBorder(padding, side, padding, side)));
     }
 
+    // Reads a font of the program, and falls back to one of Java when that fails.
     private static FontUIResource readFont(String name, int fallbackStyle) {
         try (InputStream stream = G4Theme.class.getResourceAsStream("fonts/" + name)) {
             return new FontUIResource(Font.createFont(Font.TRUETYPE_FONT, stream).deriveFont(14f));

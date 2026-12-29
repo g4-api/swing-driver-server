@@ -1,0 +1,12 @@
+/* The tree of the controls. */
+:root {
+    --element-tree-background: var(--theme-background-raised);
+    --element-tree-border: 1px solid var(--theme-border);
+    --element-tree-font: var(--theme-font-code);
+    --element-tree-focus-outline: 1px solid var(--theme-accent);
+    --element-tree-name: var(--theme-accent);
+    --element-tree-row-hover: var(--theme-background-hover);
+    --element-tree-row-selected: var(--theme-accent-subtle);
+    --element-tree-text: var(--theme-text-muted);
+    --element-tree-type: var(--theme-text);
+}

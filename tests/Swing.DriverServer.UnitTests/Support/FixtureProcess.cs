@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 
+using Swing.DriverServer.Models;
+
 namespace Swing.DriverServer.UnitTests.Support;
 
 /// <summary>
@@ -83,6 +85,7 @@ internal sealed class FixtureProcess : IDisposable
         var title = NewTitle();
         var startInfo = new ProcessStartInfo(javaPath);
 
+        // Keep the heap small, because several JVMs run at the same time.
         foreach (var argument in JavaTestEnvironment.MemoryArguments)
         {
             startInfo.ArgumentList.Add(argument);
@@ -104,9 +107,22 @@ internal sealed class FixtureProcess : IDisposable
     public static async Task<FixtureProcess> StartAsync(ProcessStartInfo startInfo, string title)
     {
         var fixture = new FixtureProcess(startInfo, title);
+
+        // Wait for the first line, so no test talks to an application without a window.
         await fixture.WaitForLineAsync("fixture started");
 
         return fixture;
+    }
+
+    /// <summary>
+    /// Creates the options that attach to this application: by title on Windows, and by process elsewhere.
+    /// </summary>
+    /// <returns>The options.</returns>
+    public SwingAttachOptionsModel NewAttachOptions()
+    {
+        return OperatingSystem.IsWindows()
+            ? new SwingAttachOptionsModel { WindowTitle = Title }
+            : new SwingAttachOptionsModel { ProcessId = ProcessId };
     }
 
     /// <summary>
@@ -126,6 +142,7 @@ internal sealed class FixtureProcess : IDisposable
     /// <returns>A task that completes with the answer.</returns>
     public async Task SendAsync(string command, string answer)
     {
+        // Send the command and wait for its answer, so the test goes on only after the application did it.
         await _process.StandardInput.WriteLineAsync(command);
         await _process.StandardInput.FlushAsync();
         await WaitForLineAsync(answer);
@@ -134,6 +151,7 @@ internal sealed class FixtureProcess : IDisposable
     // Keeps a line; the end of a stream arrives as null.
     private void AddLine(string line)
     {
+        // The last event has no line and only says that the output ended.
         if (line is not null)
         {
             _lines.Enqueue(line);
@@ -145,8 +163,10 @@ internal sealed class FixtureProcess : IDisposable
     {
         var watch = Stopwatch.StartNew();
 
+        // Look again until the line is there, because the output arrives on another thread.
         while (!_lines.Contains(line))
         {
+            // Fail with the whole output, because it holds the only reason.
             if (watch.Elapsed > Timeout)
             {
                 var message = $"No line '{line}' arrived. The output is: {string.Join(" | ", _lines)}";

@@ -27,7 +27,7 @@ public class SwingAgentSettings
     public string AgentDirectory { get; set; } = Path.Combine(AppContext.BaseDirectory, "agent");
 
     /// <summary>
-    /// Gets or sets the 32-bit Java folder that attaches to 32-bit applications.
+    /// Gets or sets the 32-bit Java folder that attaches to 32-bit applications on Windows.
     /// </summary>
     /// <remarks>
     /// Null uses <c>attach-x86</c> in the folder of the agent. A runtime with <c>jdk.attach</c> or a JDK 8 works.
@@ -35,12 +35,13 @@ public class SwingAgentSettings
     public string AttachRuntimeX86 { get; set; }
 
     /// <summary>
-    /// Gets or sets the 64-bit Java folder that attaches to 64-bit applications and lists the running JVMs.
+    /// Gets or sets the Java folder that attaches to applications of the system's own architecture and lists the
+    /// running JVMs.
     /// </summary>
     /// <remarks>
-    /// Null uses <c>attach-x64</c> in the folder of the agent, which the build creates.
+    /// Null uses <c>attach</c> in the folder of the agent, which the build creates.
     /// </remarks>
-    public string AttachRuntimeX64 { get; set; }
+    public string AttachRuntime { get; set; }
     #endregion
 
     #region *** Methods      ***
@@ -65,14 +66,17 @@ public class SwingAgentSettings
         // Prefer the configured runtime and fall back to the one next to the agent.
         var configured = is32Bit
             ? AttachRuntimeX86
-            : AttachRuntimeX64;
+            : AttachRuntime;
         var folderName = is32Bit
             ? "attach-x86"
-            : "attach-x64";
+            : "attach";
         var runtimePath = string.IsNullOrWhiteSpace(configured)
             ? Path.Combine(AgentDirectory, folderName)
             : configured;
-        var javaPath = Path.GetFullPath(Path.Combine(runtimePath, "bin", "java.exe"));
+        var programName = OperatingSystem.IsWindows()
+            ? "java.exe"
+            : "java";
+        var javaPath = Path.GetFullPath(Path.Combine(runtimePath, "bin", programName));
 
         // Say which bitness is missing, because the other one can work on the same machine.
         if (!File.Exists(javaPath))
@@ -91,9 +95,11 @@ public class SwingAgentSettings
         // A JDK 8 keeps the attach interface in tools.jar; later versions have it in a module.
         var classPath = GetRequiredFile(AgentDirectory, AttachFileName);
         var toolsPath = Path.Combine(runtimePath, "lib", "tools.jar");
+
+        // Java 8 keeps the attach classes in a file of their own, and newer versions have them built in.
         if (File.Exists(toolsPath))
         {
-            classPath = $"{classPath};{Path.GetFullPath(toolsPath)}";
+            classPath = $"{classPath}{Path.PathSeparator}{Path.GetFullPath(toolsPath)}";
         }
 
         // Java reserves a part of the whole memory by default, which a program this small never needs.
@@ -114,9 +120,10 @@ public class SwingAgentSettings
     {
         var path = Path.GetFullPath(Path.Combine(directory, fileName));
 
+        // Name the script that creates the file, because only a build from source can miss it.
         if (!File.Exists(path))
         {
-            var message = $"The file '{path}' is missing. Build the agent with scripts\\Build-SwingAgent.ps1.";
+            var message = $"The file '{path}' is missing. Build the agent with scripts/Build-SwingAgent.ps1.";
             throw new SwingDriverException(
                 WebDriverErrorCodes.SessionNotCreated,
                 SwingErrorKinds.InstallationIncomplete,

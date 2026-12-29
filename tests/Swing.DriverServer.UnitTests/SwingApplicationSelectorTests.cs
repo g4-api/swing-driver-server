@@ -8,7 +8,6 @@ using Swing.DriverServer.Models;
 namespace Swing.DriverServer.UnitTests;
 
 [TestClass]
-[OSCondition(OperatingSystems.Windows)]
 [TestCategory("SwingApplicationSelector")]
 [TestCategory("UnitTest")]
 public class SwingApplicationSelectorTests
@@ -18,7 +17,7 @@ public class SwingApplicationSelectorTests
     [
         new()
         {
-            MainClass = @"C:\apps\Orders.jar",
+            MainClass = "/apps/Orders.jar",
             ProcessId = 10,
             WindowTitles =
             [
@@ -55,7 +54,7 @@ public class SwingApplicationSelectorTests
     #region *** Data Set ***
     [DataRow(10, null, null, 10)]
     [DataRow(null, "orders.jar", null, 10)]
-    [DataRow(null, @"c:\apps\orders.jar", null, 10)]
+    [DataRow(null, "/APPS/orders.jar", null, 10)]
     [DataRow(null, "com.example.Stock", null, 20)]
     [DataRow(null, null, " search ", 10)]
     [DataRow(20, null, "Orders", 20)]

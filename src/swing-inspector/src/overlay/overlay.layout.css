@@ -1,0 +1,20 @@
+.overlay {
+    height: 100vh;
+    margin: 0;
+    overflow: hidden;
+    position: relative;
+}
+
+.overlay__frame {
+    position: absolute;
+}
+
+.overlay__tag {
+    box-sizing: border-box;
+    font-size: 11px;
+    height: 18px;
+    line-height: 18px;
+    padding: 0 6px;
+    position: absolute;
+    white-space: pre;
+}

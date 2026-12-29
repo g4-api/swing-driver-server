@@ -1,0 +1,15 @@
+/* The frame of the window: the bar at the top, the three panes and the status line. */
+:root {
+    --app-shell-background: var(--theme-background);
+    --app-shell-bar-background: var(--theme-background-raised);
+    --app-shell-border: 1px solid var(--theme-border);
+    --app-shell-font: var(--theme-font-text);
+    --app-shell-font-title: var(--theme-font-display);
+    --app-shell-key: var(--theme-text-subtle);
+    --app-shell-mark-background: linear-gradient(135deg, var(--theme-accent), var(--theme-brand-end));
+    --app-shell-mark-text: var(--theme-text-inverse);
+    --app-shell-splitter: linear-gradient(var(--theme-border), var(--theme-border)) center / 1px 100% no-repeat;
+    --app-shell-splitter-active: var(--theme-accent);
+    --app-shell-status: var(--theme-text-muted);
+    --app-shell-text: var(--theme-text);
+}

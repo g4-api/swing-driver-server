@@ -1,0 +1,45 @@
+.session-dialog {
+    box-sizing: border-box;
+    height: min(820px, 94vh);
+    max-width: none;
+    overflow: hidden;
+    padding: 0;
+    width: min(1100px, 94vw);
+}
+
+.session-dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.session-dialog .tabs__panel {
+    padding: 8px 24px 16px;
+}
+
+.session-dialog__columns {
+    display: grid;
+    gap: 28px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.session-dialog__error {
+    font-size: 12px;
+    margin: 0 0 8px;
+}
+
+.session-dialog__footer {
+    align-items: center;
+    display: flex;
+    flex: none;
+    gap: 8px;
+    padding: 14px 24px;
+}
+
+.session-dialog__status {
+    flex: 1;
+    margin: 0;
+}
+
+.session-dialog__tabs {
+    padding: 14px 24px 0;
+}

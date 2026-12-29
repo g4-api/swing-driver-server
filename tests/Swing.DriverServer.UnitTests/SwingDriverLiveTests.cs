@@ -18,7 +18,6 @@ using Swing.DriverServer.UnitTests.Support;
 namespace Swing.DriverServer.UnitTests;
 
 [TestClass]
-[OSCondition(OperatingSystems.Windows)]
 [TestCategory("SwingLive")]
 public class SwingDriverLiveTests
 {
@@ -44,6 +43,8 @@ public class SwingDriverLiveTests
             $"--SwingAgent:AttachRuntimeX86={settings.AttachRuntimeX86}"
         ];
         _application = SwingDriverHost.NewApplication(arguments, url: "http://127.0.0.1:0");
+
+        // Start on a free port, so the tests never meet a driver that already runs.
         await _application.StartAsync(context.CancellationToken);
         _client = new HttpClient { BaseAddress = new Uri(_application.Urls.Single()) };
     }
@@ -79,6 +80,8 @@ public class SwingDriverLiveTests
             javaPath = JavaTestEnvironment.GetJavaPath(version)
         };
         var capabilities = NewCapabilities(options);
+
+        // Act: create the session.
         var created = await SendAsync(HttpMethod.Post, "/wd/hub/session", capabilities);
         var session = $"/session/{created.GetProperty("sessionId").GetString()}";
         var facts = created.GetProperty("capabilities").GetProperty("swing:application");
@@ -133,8 +136,21 @@ public class SwingDriverLiveTests
         // Act: switch by the title, take a picture of the dialog and close it.
         await SendAsync(HttpMethod.Post, $"{session}/window", new { handle = "Question" });
         Assert.AreEqual("Question", await ReadAsync($"{session}/title"));
-        var image = Convert.FromBase64String(await ReadAsync($"{session}/screenshot"));
-        var rectangle = await SendAsync(HttpMethod.Get, $"{session}/window/rect");
+
+        // Act: repeat until both agree, because a window manager can add its border after the dialog opened.
+        byte[] image;
+        JsonElement rectangle;
+        var limit = Stopwatch.StartNew();
+
+        do
+        {
+            image = Convert.FromBase64String(await ReadAsync($"{session}/screenshot"));
+            rectangle = await SendAsync(HttpMethod.Get, $"{session}/window/rect");
+        }
+        while (rectangle.GetProperty("width").GetInt32() != ReadNumber(image, offset: 16)
+            && limit.Elapsed < TimeSpan.FromSeconds(5));
+
+        // Act: close the dialog.
         await SendAsync(
             HttpMethod.Post,
             $"{await FindAsync(session, "xpath", "//JDialog//JButton[@text='Close']")}/click"
@@ -154,8 +170,10 @@ public class SwingDriverLiveTests
         await SendAsync(HttpMethod.Post, $"{session}/window", new { handle = title });
         Assert.AreEqual("Closed", await ReadAsync($"{status}/text"));
 
-        // Act: end the session.
+        // Act: remember the process, which has to end with the session.
         var processId = facts.GetProperty("processId").GetInt32();
+
+        // Act: end the session.
         await SendAsync(HttpMethod.Delete, session);
 
         // Assert: the application and the session are gone.
@@ -167,7 +185,7 @@ public class SwingDriverLiveTests
         );
     }
 
-    [TestMethod(DisplayName = "Verify that a session attaches by title, and that ending it leaves the application open.")]
+    [TestMethod(DisplayName = "Verify that a session attaches, and that ending it leaves the application open.")]
     #region *** Data Set ***
     [DataRow("8-x86")]
     [DataRow("25-x64")]
@@ -176,7 +194,7 @@ public class SwingDriverLiveTests
     {
         // Arrange: open the application as a user does.
         using var fixture = await FixtureProcess.StartAsync(JavaTestEnvironment.GetJavaPath(version));
-        var capabilities = NewCapabilities(new { attach = new { windowTitle = fixture.Title } });
+        var capabilities = NewCapabilities(new { attach = fixture.NewAttachOptions() });
 
         // Act: attach, click a button and end the session.
         var created = await SendAsync(HttpMethod.Post, "/session", capabilities);
@@ -197,14 +215,14 @@ public class SwingDriverLiveTests
     #region *** Data Set ***
     [DataRow("a.jar", "Orders", WebDriverErrorCodes.InvalidArgument)]
     [DataRow(null, null, WebDriverErrorCodes.InvalidArgument)]
-    [DataRow(null, "no such window", WebDriverErrorCodes.SessionNotCreated)]
+    [DataRow(null, "no such class", WebDriverErrorCodes.SessionNotCreated)]
     #endregion
-    public async Task NewSessionInvalidTest(string app, string windowTitle, string expected)
+    public async Task NewSessionInvalidTest(string app, string mainClass, string expected)
     {
         // Arrange: name an application to start, one to attach to, both or none.
-        var attach = windowTitle is null
+        var attach = mainClass is null
             ? null
-            : new SwingAttachOptionsModel { WindowTitle = windowTitle };
+            : new SwingAttachOptionsModel { MainClass = mainClass };
         var options = new Dictionary<string, object>
         {
             ["app"] = app,
@@ -282,6 +300,7 @@ public class SwingDriverLiveTests
         HttpMethod method = null
     )
     {
+        // Read the answer without checking the status, because the caller expects a failure.
         using var request = new HttpRequestMessage(method ?? HttpMethod.Post, path);
         using var response = await _client.SendAsync(request, TestContext.CancellationToken);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.CancellationToken);
@@ -316,9 +335,13 @@ public class SwingDriverLiveTests
         request.Content = body is null
             ? null
             : JsonContent.Create(body);
+
+        // Send the request and keep its text, which explains a failure.
         using var response = await _client.SendAsync(request, TestContext.CancellationToken);
         var text = await response.Content.ReadAsStringAsync(TestContext.CancellationToken);
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode, $"{method} {path}: {text}");
+
+        // Copy the value, because the document is released with this method.
         using var document = JsonDocument.Parse(text);
 
         return document.RootElement.GetProperty("value").Clone();

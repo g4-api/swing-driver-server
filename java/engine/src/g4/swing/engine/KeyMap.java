@@ -38,6 +38,7 @@ final class KeyMap {
         for (int i = 0; i < 10; i++) {
             CODES.put((char) ('\uE01A' + i), KeyEvent.VK_NUMPAD0 + i);
         }
+
         for (int i = 0; i < 12; i++) {
             CODES.put((char) ('\uE031' + i), KeyEvent.VK_F1 + i);
         }
@@ -48,6 +49,7 @@ final class KeyMap {
         CODES.put('\b', KeyEvent.VK_BACK_SPACE);
     }
 
+    // Holds only static members, so nobody creates one.
     private KeyMap() {
     }
 
@@ -68,6 +70,9 @@ final class KeyMap {
             case '\uE00A':
             case '\uE052':
                 return InputEvent.ALT_DOWN_MASK;
+            case '\uE03D':
+            case '\uE053':
+                return InputEvent.META_DOWN_MASK;
             default:
                 return 0;
         }
@@ -80,6 +85,8 @@ final class KeyMap {
                 return KeyEvent.VK_SHIFT;
             case InputEvent.CTRL_DOWN_MASK:
                 return KeyEvent.VK_CONTROL;
+            case InputEvent.META_DOWN_MASK:
+                return KeyEvent.VK_META;
             default:
                 return KeyEvent.VK_ALT;
         }

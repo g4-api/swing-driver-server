@@ -27,7 +27,7 @@ public class SwingApplicationModel
     public int ProcessId { get; set; }
 
     /// <summary>
-    /// Gets or sets the titles of the visible windows.
+    /// Gets or sets the titles of the visible windows. Empty on Linux and Mac.
     /// </summary>
     public IReadOnlyList<string> WindowTitles { get; set; } = [];
     #endregion
@@ -50,7 +50,7 @@ public class SwingAttachOptionsModel
     public int? ProcessId { get; set; }
 
     /// <summary>
-    /// Gets or sets the exact title of one window, in any casing. Null matches every application.
+    /// Gets or sets the exact title of one window, in any casing, on Windows only. Null matches every application.
     /// </summary>
     public string WindowTitle { get; set; }
     #endregion

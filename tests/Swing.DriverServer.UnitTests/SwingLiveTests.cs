@@ -15,7 +15,6 @@ using Swing.DriverServer.UnitTests.Support;
 namespace Swing.DriverServer.UnitTests;
 
 [TestClass]
-[OSCondition(OperatingSystems.Windows)]
 [TestCategory("SwingLive")]
 public class SwingLiveTests
 {
@@ -45,9 +44,9 @@ public class SwingLiveTests
         // Arrange: open the application as a user does, without the agent.
         using var fixture = await FixtureProcess.StartAsync(JavaTestEnvironment.GetJavaPath(version));
         var host = new SwingApplicationHost(JavaTestEnvironment.NewSettings());
-        var options = new SwingAttachOptionsModel { WindowTitle = fixture.Title };
+        var options = fixture.NewAttachOptions();
 
-        // Act: attach by the title of the window.
+        // Act: attach to it.
         await using (var application = await ConnectAsync(host, options))
         {
             var agent = application.Agent;
@@ -94,6 +93,8 @@ public class SwingLiveTests
                 parameters,
                 Timeout
             );
+
+            // Act: remove the control and use its old reference.
             await fixture.SendAsync("remove", answer: "done remove");
             var stale = await Assert.ThrowsExactlyAsync<SwingDriverException>(
                 () => InvokeAsync<SwingNodeModel>(
@@ -113,6 +114,7 @@ public class SwingLiveTests
         // Act: attach a second time, as the next session does.
         await using (var application = await ConnectAsync(host, options))
         {
+            // Act: read the windows.
             var windows = await InvokeAsync<SwingNodeModel[]>(
                 application.Agent,
                 SwingAgentMethods.GetWindows,
@@ -132,7 +134,15 @@ public class SwingLiveTests
             "done remove",
             "done collected"
         ];
-        string[] actual = [.. fixture.Lines.Where(i => !i.StartsWith("WARNING:"))];
+
+        // Leave out what Java 8 prints on a Mac about fonts. It comes before the application says that it started.
+        string[] actual =
+        [
+            .. fixture
+                .Lines
+                .SkipWhile(i => i != "fixture started")
+                .Where(i => !i.StartsWith("WARNING:"))
+        ];
         Assert.AreSequenceEqual(expected, actual);
     }
 
@@ -173,7 +183,10 @@ public class SwingLiveTests
         var application = applications.Single(i => i.ProcessId == fixture.ProcessId);
         Assert.AreEqual(is32Bit, application.Is32Bit);
         Assert.AreEqual(JavaTestEnvironment.FixturePath, application.MainClass);
-        Assert.AreEqual(fixture.Title, application.WindowTitles.Single());
+        string[] expected = OperatingSystem.IsWindows()
+            ? [fixture.Title]
+            : [];
+        Assert.AreSequenceEqual(expected, application.WindowTitles);
     }
 
     [TestMethod(DisplayName = "Verify that a launched jar connects, shows its controls, " +
@@ -204,6 +217,8 @@ public class SwingLiveTests
         await using (var application = await StartAsync(host, options))
         {
             processId = application.Agent.ProcessId;
+
+            // Act: wait for the window and read the tree.
             await WaitForWindowAsync(application.Agent, title);
             var tree = await InvokeAsync<SwingNodeModel[]>(
                 application.Agent,
@@ -274,12 +289,27 @@ public class SwingLiveTests
 
             var title = FixtureProcess.NewTitle();
             var memory = string.Join(' ', JavaTestEnvironment.MemoryArguments);
+            var command = $"\"{javaPath}\" {memory} -jar \"{JavaTestEnvironment.FixturePath}\" \"{title}\"";
             var launcherPath = Path.Combine(directory.FullName, "launcher.cmd");
+
+            // Arrange: write a starter for the current system.
             await File.WriteAllTextAsync(
                 launcherPath,
-                contents: $"@\"{javaPath}\" {memory} -jar \"{JavaTestEnvironment.FixturePath}\" \"{title}\"\r\n",
+                contents: OperatingSystem.IsWindows()
+                    ? $"@{command}\r\n"
+                    : $"#!/bin/sh\n{command}\n",
                 TestContext.CancellationToken
             );
+
+            // Linux and Mac start a script only when it is marked as a program.
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(
+                    launcherPath,
+                    UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+                );
+            }
+
             var host = new SwingApplicationHost(new SwingAgentSettings { AgentDirectory = directory.FullName });
             int processId;
 
@@ -288,6 +318,8 @@ public class SwingLiveTests
             await using (var application = await StartAsync(host, options))
             {
                 processId = application.Agent.ProcessId;
+
+                // Act: wait for the window, which proves that the inner JVM loaded the agent.
                 await WaitForWindowAsync(application.Agent, title);
             }
 
@@ -383,6 +415,7 @@ public class SwingLiveTests
 
         while (true)
         {
+            // The application can hold the folder for a moment after its end, so try again until the limit.
             try
             {
                 directory.Delete(recursive: true);
@@ -414,6 +447,7 @@ public class SwingLiveTests
     {
         var watch = Stopwatch.StartNew();
 
+        // Look again until the window is open, because Java does not tell when.
         while (true)
         {
             var windows = await InvokeAsync<SwingNodeModel[]>(
@@ -423,6 +457,7 @@ public class SwingLiveTests
                 Timeout
             );
 
+            // The title is unique, so no other window can match.
             if (windows.Any(i => i.Text == title))
             {
                 return;

@@ -43,10 +43,10 @@ public sealed class XpathSearch
         ArgumentNullException.ThrowIfNull(argument: locator);
 
         _locator = locator;
-        _expression = InvokeEngine(() => Resolver.GetLocator(
-            locator.Value,
-            isNested ? XPathScopes.Element : XPathScopes.Document
-        ));
+        var scope = isNested
+            ? XPathScopes.Element
+            : XPathScopes.Document;
+        _expression = InvokeEngine(() => Resolver.GetLocator(locator.Value, scope));
     }
     #endregion
 
@@ -106,12 +106,14 @@ public sealed class XpathSearch
     // Looks for the element on every level.
     private static SwingElement FindElement(IEnumerable<SwingElement> elements, string reference)
     {
+        // Search the tree for the control that the request names, the parents before their children.
         foreach (var element in elements)
         {
             var match = element.Node.Reference == reference
                 ? element
                 : FindElement(element.Children, reference);
 
+            // Stop at the first match, because a reference exists only once.
             if (match is not null)
             {
                 return match;
@@ -124,6 +126,7 @@ public sealed class XpathSearch
     // Reports what the engine refuses. A client that waits for an element keeps waiting, and a person reads why.
     private T InvokeEngine<T>(Func<T> operation)
     {
+        // Give every failure of the engine the error of a wrong locator, with the reason of the engine.
         try
         {
             return operation();

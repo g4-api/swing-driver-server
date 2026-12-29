@@ -35,6 +35,7 @@ final class ComponentRegistry {
         return component;
     }
 
+    // Gives the same control the same reference for as long as it lives.
     synchronized String getReference(Component component) {
         removeCollected();
         Key key = new Key(component, collected);
@@ -49,6 +50,7 @@ final class ComponentRegistry {
         return reference;
     }
 
+    // Forgets the controls that Java has released, so the table does not grow for ever.
     private void removeCollected() {
         for (Object key = collected.poll(); key != null; key = collected.poll()) {
             // A key that only served a lookup is queued too; it equals no stored key once its control is gone.

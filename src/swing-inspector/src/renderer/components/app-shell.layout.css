@@ -1,0 +1,81 @@
+.app-bar {
+    align-items: center;
+    display: flex;
+    flex: none;
+    gap: 24px;
+    padding: 12px 20px;
+}
+
+.app-bar .switch {
+    margin: 0;
+}
+
+.app-bar__key {
+    font-size: 11px;
+}
+
+.app-bar__mark {
+    align-items: center;
+    display: flex;
+    font-size: 13px;
+    height: 28px;
+    justify-content: center;
+    margin-right: -12px;
+    width: 28px;
+}
+
+.app-bar__pause {
+    min-width: 150px;
+}
+
+.app-bar__title {
+    flex: 1;
+    font-size: 17px;
+    margin: 0;
+}
+
+.app-shell {
+    display: flex;
+    flex-direction: column;
+    font-size: 13px;
+    height: 100vh;
+    margin: 0;
+    overflow: hidden;
+}
+
+.splitter {
+    margin: 0 -2px;
+    width: 5px;
+    z-index: 1;
+}
+
+.status-bar {
+    flex: none;
+    padding: 8px 20px;
+}
+
+.status-bar__text {
+    font-size: 12px;
+    line-height: 1.4;
+    margin: 0;
+    min-height: 1.4em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The splitters change the two shares; the pane in the middle takes the rest. */
+.workspace {
+    display: grid;
+    flex: 1;
+    grid-template-columns: var(--app-shell-left-width, 26%) 1px minmax(0, 1fr) 1px var(--app-shell-right-width, 34%);
+    min-height: 0;
+}
+
+.workspace__pane {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    padding: 16px 20px;
+}

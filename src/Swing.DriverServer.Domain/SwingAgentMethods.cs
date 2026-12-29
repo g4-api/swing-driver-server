@@ -82,6 +82,11 @@ public static class SwingAgentMethods
     public const string GetElementAt = "at";
 
     /// <summary>
+    /// Finds the control under the mouse, or nothing when no window of the application is there.
+    /// </summary>
+    public const string GetElementAtPointer = "pointer";
+
+    /// <summary>
     /// Loads Jemmy and returns its version.
     /// </summary>
     public const string GetJemmyVersion = "jemmy";
@@ -90,6 +95,11 @@ public static class SwingAgentMethods
     /// Reads an allowed property. Takes <c>ref</c> and <c>member</c>.
     /// </summary>
     public const string GetProperty = "get";
+
+    /// <summary>
+    /// Reads the place and size of every screen, the main one first.
+    /// </summary>
+    public const string GetScreens = "screens";
 
     /// <summary>
     /// Reads all windows with their controls, or one control and its children when <c>ref</c> is given.

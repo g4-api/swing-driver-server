@@ -36,7 +36,8 @@ final class ItemActions {
             int rowIndex = row == null ? findRow(table, where) : row.intValue();
 
             if (rowIndex < 0 || rowIndex >= table.getRowCount()) {
-                throw new EngineException(EngineException.NOT_FOUND, "The table has no row " + (row == null ? where : row)
+                throw new EngineException(EngineException.NOT_FOUND, 
+                    "The table has no row " + (row == null ? where : row)
                     + ". It shows " + table.getRowCount() + " rows.");
             }
 
@@ -88,6 +89,7 @@ final class ItemActions {
                 throw new EngineException(EngineException.NOT_FOUND,
                     "The tree has no node '" + names.get(i - 1) + "' at position " + i + " of the path " + names + ".");
             }
+
             if (i == names.size()) {
                 return node;
             }
@@ -141,6 +143,7 @@ final class ItemActions {
         EventThread.waitForEvents(timeout);
     }
 
+    // Checks the files as the dialog does, because setting them directly skips its checks.
     private static void assertAccepted(JFileChooser chooser, File[] files) {
         if (files.length == 0 || files.length > 1 && !chooser.isMultiSelectionEnabled()) {
             throw new EngineException(EngineException.INVALID, "The file chooser takes one file, not " + files.length
@@ -151,9 +154,11 @@ final class ItemActions {
             if (!file.isAbsolute()) {
                 throw new EngineException(EngineException.INVALID, "The path '" + file + "' is not absolute.");
             }
+
             if (chooser.getDialogType() == JFileChooser.OPEN_DIALOG && !file.exists()) {
                 throw new EngineException(EngineException.INVALID, "The file '" + file + "' does not exist.");
             }
+
             if (file.isDirectory() ? !chooser.isDirectorySelectionEnabled() : !chooser.isFileSelectionEnabled()) {
                 throw new EngineException(EngineException.INVALID, "The file chooser does not take '" + file
                     + "', because it is " + (file.isDirectory() ? "a folder." : "no folder."));
@@ -161,6 +166,7 @@ final class ItemActions {
         }
     }
 
+    // Goes down the tree one name at a time. The caller asks again while a folder still loads.
     private Map<String, Object> findNode(JTree tree, List<String> names) {
         List<TreeItem> nodes = new java.util.ArrayList<>();
         TreeItem root = TreeItem.newRoot(tree);
@@ -173,6 +179,7 @@ final class ItemActions {
         }
 
         TreeItem found = null;
+
         for (String name : names) {
             // Open a folder only to look inside it, so the node itself stays as it is.
             if (found != null) {
@@ -181,6 +188,7 @@ final class ItemActions {
             }
 
             found = nodes.stream().filter(i -> name.equals(i.getText())).findFirst().orElse(null);
+
             if (found == null) {
                 return null;
             }
@@ -189,6 +197,7 @@ final class ItemActions {
         return new ComponentReader(registry).readItem(found);
     }
 
+    // Compares the texts in the table itself, so a long table is searched without listing it.
     private static int findRow(JTable table, Map<String, Object> where) {
         int[] columns = where.keySet().stream().mapToInt(i -> getColumn(table, i)).toArray();
         Object[] texts = where.values().toArray();
@@ -199,6 +208,7 @@ final class ItemActions {
             for (int i = 0; i < columns.length && isMatch; i++) {
                 isMatch = String.valueOf(texts[i]).equals(new TableItems.Cell(table, row, columns[i]).getText());
             }
+
             if (isMatch) {
                 return row;
             }
@@ -207,6 +217,7 @@ final class ItemActions {
         return -1;
     }
 
+    // Accepts the number or the title of a column.
     private static int getColumn(JTable table, Object column) {
         for (int i = 0; i < table.getColumnCount(); i++) {
             if (column instanceof Number
@@ -219,6 +230,7 @@ final class ItemActions {
         throw new EngineException(EngineException.NOT_FOUND, "The table has no column '" + column + "'.");
     }
 
+    // Only the nodes of a tree can open and close.
     private static TreeItem resolveNode(Component component, String reference) {
         Item item = Items.resolve(component, reference);
 
@@ -229,6 +241,7 @@ final class ItemActions {
         return (TreeItem) item;
     }
 
+    // Finds a control and makes sure that it is of the needed type.
     private <T> T resolve(String reference, Class<T> type, String name) {
         Component component = registry.resolve(reference);
 
@@ -239,6 +252,7 @@ final class ItemActions {
         return type.cast(component);
     }
 
+    // Names the needed type, so the caller sees which control to use.
     private static EngineException newTypeException(String name) {
         return new EngineException(EngineException.UNSUPPORTED, "The control is no " + name + ".");
     }

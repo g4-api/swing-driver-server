@@ -22,10 +22,12 @@ final class ListItem extends Item {
         this.index = index;
     }
 
+    // Counts the entries of a list, a combo box or a row of tabs.
     static int getCount(Component owner) {
         if (owner instanceof JList) {
             return ((JList<?>) owner).getModel().getSize();
         }
+
         if (owner instanceof JComboBox) {
             return ((JComboBox<?>) owner).getItemCount();
         }
@@ -33,6 +35,7 @@ final class ListItem extends Item {
         return owner instanceof JTabbedPane ? ((JTabbedPane) owner).getTabCount() : 0;
     }
 
+    // Returns the entries, and only a part of them when there are very many.
     static List<ListItem> getItems(Component owner) {
         int first = 0;
         int last = getCount(owner) - 1;
@@ -48,6 +51,7 @@ final class ListItem extends Item {
         }
 
         List<ListItem> items = new ArrayList<>();
+
         for (int i = first; i <= last; i++) {
             items.add(new ListItem(owner, i));
         }
@@ -55,6 +59,7 @@ final class ListItem extends Item {
         return items;
     }
 
+    // Returns the entry under a point, or null between and behind the entries.
     static ListItem getItemAt(Component owner, Point point) {
         int index = -1;
 
@@ -157,6 +162,7 @@ final class ListItem extends Item {
         return owner instanceof JList;
     }
 
+    // Asks the renderer, because it decides what a person sees.
     @SuppressWarnings({"unchecked", "rawtypes"})
     private String getText(ListCellRenderer renderer, JList<?> list, Object value) {
         Component component = renderer.getListCellRendererComponent(list, value, index, isSelected(), false);

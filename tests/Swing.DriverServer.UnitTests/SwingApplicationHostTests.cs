@@ -11,7 +11,6 @@ using Swing.DriverServer.Models;
 namespace Swing.DriverServer.UnitTests;
 
 [TestClass]
-[OSCondition(OperatingSystems.Windows)]
 [TestCategory("SwingApplicationHost")]
 [TestCategory("UnitTest")]
 public class SwingApplicationHostTests
@@ -29,6 +28,28 @@ public class SwingApplicationHostTests
     /// Gets or sets the context that carries the cancellation of the run.
     /// </summary>
     public TestContext TestContext { get; set; }
+
+    [TestMethod(DisplayName = "Verify that attaching by title is refused where the system tells no titles.")]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public async Task ConnectApplicationTitleTest()
+    {
+        // Arrange: name only a title; the folder of the agent is never read.
+        var host = new SwingApplicationHost(new SwingAgentSettings());
+        var options = new SwingAttachOptionsModel { WindowTitle = "Orders" };
+
+        // Act: attach.
+        var exception = await Assert.ThrowsExactlyAsync<SwingDriverException>(
+            () => host.ConnectApplicationAsync(
+                options,
+                TimeSpan.FromSeconds(5),
+                TestContext.CancellationToken
+            )
+        );
+
+        // Assert: the failure names what works instead.
+        Assert.AreEqual(WebDriverErrorCodes.InvalidArgument, exception.Error);
+        Assert.Contains("processId", exception.Message);
+    }
 
     [TestMethod(DisplayName = "Verify that a main class runs with the agent before the arguments of the JVM.")]
     public void NewStartInfoMainClassTest()
@@ -66,9 +87,11 @@ public class SwingApplicationHostTests
     public void NewStartInfoJarTest()
     {
         // Arrange: leave out everything that has a fallback, with an explicit null as JSON can carry it.
+        var folderPath = Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar);
+        var applicationPath = Path.Combine(folderPath, "Orders.jar");
         var options = new SwingLaunchOptionsModel
         {
-            App = @"C:\apps\Orders.jar",
+            App = applicationPath,
             Arguments = null,
             JavaArguments = ["-Xmx1g"]
         };
@@ -82,10 +105,10 @@ public class SwingApplicationHostTests
             AgentOption,
             "-Xmx1g",
             "-jar",
-            @"C:\apps\Orders.jar"
+            applicationPath
         ];
         Assert.AreEqual("java", startInfo.FileName);
-        Assert.AreEqual(@"C:\apps", startInfo.WorkingDirectory);
+        Assert.AreEqual(folderPath, startInfo.WorkingDirectory);
         Assert.AreSequenceEqual(expected, startInfo.ArgumentList);
     }
 

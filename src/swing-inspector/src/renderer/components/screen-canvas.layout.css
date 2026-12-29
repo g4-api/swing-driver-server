@@ -1,0 +1,38 @@
+.screen-canvas {
+    align-items: center;
+    display: flex;
+    flex: 1;
+    justify-content: center;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.screen-canvas__frame {
+    pointer-events: none;
+    position: absolute;
+}
+
+.screen-canvas__image {
+    display: block;
+    height: 100%;
+    width: 100%;
+}
+
+.screen-canvas__stage {
+    flex: none;
+    position: relative;
+}
+
+.screen-canvas__tag {
+    box-sizing: border-box;
+    font-size: 11px;
+    height: 18px;
+    line-height: 18px;
+    max-width: 100%;
+    overflow: hidden;
+    padding: 0 6px;
+    pointer-events: none;
+    position: absolute;
+    text-overflow: ellipsis;
+    white-space: pre;
+}

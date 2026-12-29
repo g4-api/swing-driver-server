@@ -87,6 +87,7 @@ final class MainWindow {
         content.repaint();
     }
 
+    // Creates the screen with a name.
     private JComponent newScreen(String screen) {
         switch (screen) {
             case "logon":
@@ -118,6 +119,7 @@ final class MainWindow {
         }
     }
 
+    // Fills the tree that opens the screens.
     private void buildNavigation() {
         DefaultMutableTreeNode root = new DefaultMutableTreeNode("Simulator");
         root.add(new DefaultMutableTreeNode("start"));
@@ -158,6 +160,7 @@ final class MainWindow {
         }
     }
 
+    // Fills the menu bar, with a nested menu, a late one and a disabled item.
     private void buildMenus() {
         JMenu file = new JMenu("File");
         JMenuItem save = newItem("Save");
@@ -210,6 +213,7 @@ final class MainWindow {
         menuBar.add(help);
     }
 
+    // Creates an item that reports its choice.
     private JMenuItem newItem(String text) {
         JMenuItem item = new JMenuItem(text);
         item.addActionListener(e -> report("Menu " + text));

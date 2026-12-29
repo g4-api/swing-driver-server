@@ -22,9 +22,11 @@ import javax.swing.SpinnerNumberModel;
  * The logon and the form with one control of every simple kind.
  */
 final class FormScreens {
+    // Holds only static members, so nobody creates one.
     private FormScreens() {
     }
 
+    // Creates the logon, which the Enter key also sends.
     static JComponent newLogon(MainWindow window) {
         JTextField user = Layouts.name("user", new JTextField(20));
         JPasswordField password = Layouts.name("password", new JPasswordField(20));
@@ -49,6 +51,7 @@ final class FormScreens {
             Layouts.stack(fields, logon));
     }
 
+    // Creates the form with one control of every kind.
     static JComponent newForm(MainWindow window) {
         JTextField order = Layouts.name("order", new JTextField("1001", 18));
         JTextArea notes = Layouts.name("notes", new JTextArea("First line\nSecond line", 3, 26));
@@ -91,7 +94,8 @@ final class FormScreens {
         Layouts.field(fields, 9, "Options", Layouts.row(express, pin, economy, business));
 
         JButton save = Layouts.button("save", "Save",
-            e -> window.report("Saved " + order.getText() + ", " + city.getEditor().getItem() + ", " + quantity.getValue()));
+            e -> window.report("Saved " + order.getText() + ", " + city.getEditor().getItem() + ", "
+                + quantity.getValue()));
         save.setToolTipText("Saves the order");
 
         // The failure of a listener belongs to the application and must not disturb the driver.

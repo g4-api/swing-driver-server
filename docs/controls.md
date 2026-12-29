@@ -64,7 +64,9 @@ pressed. The driver checks the whole request first; when an action is not suppor
 1. The actions go to the application as events. The real mouse does not move, and the window can be in the background.
 2. The viewport is the whole screen, in the same coordinates as the rectangle of an element.
 3. A wheel distance of 100 is one notch.
-4. A drag that uses the drag and drop of the operating system needs real input.
+4. On a Mac, Swing uses the command key for shortcuts and for a second selection. Send `\uE03D` instead of the control
+   key `\uE009`.
+5. A drag that uses the drag and drop of the operating system needs real input.
 
 Set `realInput` to `true` in `swing:options` to use the real mouse and keyboard for the actions route. The window then
 comes to the front, and nobody else can use the computer meanwhile.
@@ -76,3 +78,5 @@ An application without the focus behaves a little differently, because Swing its
 1. A field that checks or stores its text when it loses the focus does so only when the focus really moves.
 2. An open context menu closes when another window comes to the front. Use the `contextmenu` route, which needs one
    request.
+3. Keys of the `actions` route go to the field with the focus. When another application takes the focus right after a
+   click, Java can give it back to the previous field. The `value` route types into its element in any case.

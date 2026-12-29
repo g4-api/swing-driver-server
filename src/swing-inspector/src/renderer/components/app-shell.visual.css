@@ -1,0 +1,47 @@
+.app-bar {
+    background: var(--app-shell-bar-background);
+    border-bottom: var(--app-shell-border);
+}
+
+.app-bar__key {
+    color: var(--app-shell-key);
+    font-family: var(--app-shell-font);
+}
+
+.app-bar__mark {
+    background: var(--app-shell-mark-background);
+    color: var(--app-shell-mark-text);
+    font-weight: 700;
+}
+
+.app-bar__title {
+    font-family: var(--app-shell-font-title);
+    font-weight: 600;
+}
+
+.app-shell {
+    background: var(--app-shell-background);
+    color: var(--app-shell-text);
+    font-family: var(--app-shell-font);
+}
+
+.splitter {
+    background: var(--app-shell-splitter);
+    cursor: col-resize;
+}
+
+.splitter:focus-visible,
+.splitter:hover {
+    background: var(--app-shell-splitter-active);
+    outline: none;
+}
+
+.status-bar {
+    background: var(--app-shell-bar-background);
+    border-top: var(--app-shell-border);
+}
+
+.status-bar__text {
+    color: var(--app-shell-status);
+    user-select: text;
+}

@@ -22,6 +22,7 @@ final class TreeItem extends Item {
     /** The nodes to list as children, or null for all. */
     private final Set<TreePath> listed;
 
+    // Keeps the way to the node by positions, because two nodes can have the same text.
     private TreeItem(JTree tree, TreePath path, List<Integer> positions, Set<TreePath> listed) {
         super(tree);
         this.tree = tree;
@@ -30,6 +31,7 @@ final class TreeItem extends Item {
         this.listed = listed;
     }
 
+    // Tells whether the tree is too large to list all of it.
     static boolean isPartial(JTree tree) {
         return tree.getRowCount() > Items.MAXIMUM_ITEMS;
     }
@@ -53,6 +55,7 @@ final class TreeItem extends Item {
         return newRoot(tree, null);
     }
 
+    // Follows the positions down from the root, or returns null when the way is gone.
     static TreeItem resolve(JTree tree, List<Integer> positions) {
         TreeItem item = newRoot(tree);
 
@@ -63,6 +66,7 @@ final class TreeItem extends Item {
         return item;
     }
 
+    // Returns the node under a point, or null beside the nodes.
     static TreeItem getNodeAt(JTree tree, Point point) {
         TreePath path = tree.getPathForLocation(point.x, point.y);
 
@@ -71,6 +75,7 @@ final class TreeItem extends Item {
         }
 
         List<Integer> positions = new ArrayList<>();
+
         for (int i = 1; i < path.getPathCount(); i++) {
             positions.add(tree.getModel().getIndexOfChild(path.getPathComponent(i - 1), path.getPathComponent(i)));
         }
@@ -184,6 +189,7 @@ final class TreeItem extends Item {
         return bounds;
     }
 
+    // Creates the node at a position below this one.
     private TreeItem getChild(int position) {
         List<Integer> childPositions = new ArrayList<>(positions);
         childPositions.add(position);
@@ -192,6 +198,7 @@ final class TreeItem extends Item {
         return new TreeItem(tree, path.pathByAddingChild(child), childPositions, listed);
     }
 
+    // A tree can be without a model or without a root.
     private static TreeItem newRoot(JTree tree, Set<TreePath> listed) {
         Object root = tree.getModel() == null ? null : tree.getModel().getRoot();
 

@@ -115,6 +115,7 @@ internal sealed class SwingAgent : ISwingAgent
         var completion = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
         _pending[id] = completion;
 
+        // Forget the request in every case, so an answer that comes too late finds nobody.
         try
         {
             // Checked after the registration: the read loop fails every request that was registered before its end.
@@ -132,6 +133,9 @@ internal sealed class SwingAgent : ISwingAgent
                 timeout = (long)timeout.TotalMilliseconds
             };
             var json = JsonSerializer.Serialize(request, JsonOptions);
+
+            // Send first and wait after it. The agent gets a little longer than its own limit, so its error wins over
+            // ours.
             await WriteAsync(json, cancellationToken).ConfigureAwait(false);
 
             var result = await completion
@@ -139,6 +143,7 @@ internal sealed class SwingAgent : ISwingAgent
                 .WaitAsync(timeout + AnswerMargin, cancellationToken)
                 .ConfigureAwait(false);
 
+            // Hand out the answer in the shape the caller asked for.
             return result.Deserialize<T>(JsonOptions);
         }
         catch (TimeoutException)
@@ -173,6 +178,7 @@ internal sealed class SwingAgent : ISwingAgent
     {
         var message = error.GetProperty("message").GetString();
 
+        // Translate the code of the agent into the error that WebDriver clients know.
         return error.GetProperty("code").GetString() switch
         {
             "staleElement" => new SwingDriverException(
@@ -212,10 +218,12 @@ internal sealed class SwingAgent : ISwingAgent
     // Reads until the connection ends and hands every response to its request.
     private async Task ReadResponsesAsync()
     {
+        // Read until the application closes the connection or the driver disposes this agent.
         try
         {
             while (await _reader.ReadLineAsync(_closing.Token).ConfigureAwait(false) is { } line)
             {
+                // Each line is one complete answer, so it can be passed on at once.
                 using var document = JsonDocument.Parse(line);
                 SetResponse(document.RootElement);
             }
@@ -228,6 +236,7 @@ internal sealed class SwingAgent : ISwingAgent
         {
             // Fail what still waits, after marking the end, so no request slips in between.
             _isClosed = true;
+
             foreach (var completion in _pending.Values)
             {
                 completion.TrySetException(NewClosedException());
@@ -243,11 +252,13 @@ internal sealed class SwingAgent : ISwingAgent
         var hasId = response.TryGetProperty("id", out var idElement)
             && idElement.ValueKind == JsonValueKind.Number;
 
+        // Ignore answers that nobody waits for, such as one that came after its timeout.
         if (!hasId || !_pending.TryGetValue(idElement.GetInt64(), out var completion))
         {
             return;
         }
 
+        // A failure belongs to the caller of the request and not to the read loop.
         if (response.TryGetProperty("error", out var error))
         {
             completion.TrySetException(NewException(error));
@@ -262,8 +273,10 @@ internal sealed class SwingAgent : ISwingAgent
     // Writes one line. A failed write means the application is gone, which the caller reports as such.
     private async Task WriteAsync(string json, CancellationToken cancellationToken)
     {
+        // Let one request write at a time, so two lines never mix.
         await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
 
+        // Give the lock back also after a failure, so the next request can report it too.
         try
         {
             // Send the line whole; stopping in the middle would break the ones after it.

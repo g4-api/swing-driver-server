@@ -21,9 +21,11 @@ import javax.swing.JTextField;
  * The screens for dialogs and for the mouse and keyboard.
  */
 final class DialogScreens {
+    // Holds only static members, so nobody creates one.
     private DialogScreens() {
     }
 
+    // Creates the buttons that open the dialogs.
     static JComponent newDialogs(MainWindow window) {
         JButton message = Layouts.button("message", "Message", e -> {
             JOptionPane.showMessageDialog(window.getFrame(), "The order was saved.", "Message",
@@ -63,10 +65,12 @@ final class DialogScreens {
             Layouts.stack(Layouts.row(message, confirm, input), Layouts.row(modeless, open, openMany)));
     }
 
+    // Starts in the temporary folder, which every computer has.
     private static JFileChooser newChooser() {
         return Layouts.name("chooser", new JFileChooser(System.getProperty("java.io.tmpdir")));
     }
 
+    // Creates the area that reports every mouse action.
     static JComponent newMouse(MainWindow window) {
         JLabel pad = Layouts.name("pad", new JLabel("Click, drag or scroll here", JLabel.CENTER));
         pad.setPreferredSize(new Dimension(520, 240));

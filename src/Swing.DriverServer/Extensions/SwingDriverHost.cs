@@ -1,11 +1,14 @@
 using System;
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading.Tasks;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.OpenApi;
 
 using Swing.DriverServer.Agents;
@@ -56,6 +59,30 @@ public static class SwingDriverHost
         application.MapControllers();
 
         return application;
+    }
+
+    /// <summary>
+    /// Waits until a process ends and stops the driver then.
+    /// </summary>
+    /// <param name="processId">The process. One that does not run stops the driver at once.</param>
+    /// <param name="lifetime">The lifetime of the driver.</param>
+    /// <returns>A task that completes when the driver was asked to stop.</returns>
+    public static async Task WaitProcessAsync(int processId, IHostApplicationLifetime lifetime)
+    {
+        ArgumentNullException.ThrowIfNull(argument: lifetime);
+
+        // Wait for the owner, and stop waiting when the driver ends first.
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            await process.WaitForExitAsync(lifetime.ApplicationStopping).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is ArgumentException or OperationCanceledException)
+        {
+            // The process is already gone, or the driver stops anyway.
+        }
+
+        lifetime.StopApplication();
     }
 
     /// <summary>

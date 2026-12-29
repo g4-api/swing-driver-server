@@ -8,6 +8,7 @@ import java.util.concurrent.Callable;
 final class Wait {
     private static final long INTERVAL = 50;
 
+    // Holds only static members, so nobody creates one.
     private Wait() {
     }
 

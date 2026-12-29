@@ -2,12 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 
 namespace Swing.DriverServer.Agents;
 
 /// <summary>
 /// Reads windows and processes through the Windows API.
 /// </summary>
+[SupportedOSPlatform("windows")]
 internal static partial class NativeMethods
 {
     #region *** Constants    ***
@@ -26,6 +28,8 @@ internal static partial class NativeMethods
 
         // The callback is a function pointer, so the list travels through a handle.
         var handle = GCHandle.Alloc(windows);
+
+        // Free the handle in every case, because a leaked one keeps the list alive for ever.
         try
         {
             _ = SearchWindow(&AddWindow, GCHandle.ToIntPtr(handle));

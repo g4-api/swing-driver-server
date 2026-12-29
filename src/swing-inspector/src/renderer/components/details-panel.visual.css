@@ -1,0 +1,52 @@
+.details__header {
+    font-family: var(--details-panel-font-heading);
+    font-weight: 600;
+}
+
+.details__id {
+    color: var(--details-panel-label);
+    font-family: var(--details-panel-font-code);
+    user-select: text;
+}
+
+.details__result {
+    color: var(--details-panel-result);
+}
+
+.locator-card {
+    background: var(--details-panel-card-background);
+    border: var(--details-panel-border);
+}
+
+.locator-card__count {
+    color: var(--details-panel-several);
+}
+
+.locator-card__count--unique {
+    color: var(--details-panel-unique);
+}
+
+.locator-card__heading {
+    color: var(--details-panel-label);
+}
+
+.locator-card__value {
+    color: var(--details-panel-text);
+    font-family: var(--details-panel-font-code);
+    user-select: text;
+}
+
+.property-table td {
+    border-top: var(--details-panel-border);
+    font-family: var(--details-panel-font-code);
+    user-select: text;
+}
+
+.property-table td:first-child,
+.property-table th {
+    color: var(--details-panel-label);
+}
+
+.property-table th {
+    font-weight: 500;
+}

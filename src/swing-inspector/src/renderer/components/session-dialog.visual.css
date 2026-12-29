@@ -1,0 +1,21 @@
+.session-dialog {
+    background: var(--session-dialog-background);
+    border: var(--session-dialog-border);
+    color: var(--session-dialog-text);
+}
+
+.session-dialog::backdrop {
+    background: var(--session-dialog-backdrop);
+}
+
+.session-dialog__error {
+    color: var(--session-dialog-error);
+}
+
+.session-dialog__footer {
+    border-top: var(--session-dialog-divider);
+}
+
+.session-dialog__status {
+    color: var(--session-dialog-status);
+}

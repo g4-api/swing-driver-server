@@ -53,56 +53,74 @@ final class Commands {
                 return EventThread.call(() -> reader.readElement(getText(parameters, "ref", true)), timeout);
             case "click":
                 actions.click(getText(parameters, "ref", true), timeout);
+
                 return null;
             case "clear":
                 actions.clear(getText(parameters, "ref", true), timeout);
+
                 return null;
             case "type":
                 actions.type(getText(parameters, "ref", true), getText(parameters, "text", true), timeout);
+
                 return null;
             case "activate":
                 actions.activate(getText(parameters, "ref", true), timeout);
+
                 return null;
             case "maximize":
                 actions.maximize(getText(parameters, "ref", true), timeout);
+
                 return null;
             case "close":
                 actions.close(getText(parameters, "ref", true), timeout);
+
                 return null;
             case "restore":
                 actions.restore(getText(parameters, "ref", true), timeout);
+
                 return null;
             case "at":
                 return EventThread.call(() -> reader.readElementAt(
                     new Point(getNumber(parameters, "x"), getNumber(parameters, "y")),
                     getText(parameters, "ref", false)), timeout);
+            case "pointer":
+                return EventThread.call(reader::readElementAtPointer, timeout);
+            case "screens":
+                return EventThread.call(reader::readScreens, timeout);
             case "cell":
                 return findCell(parameters, timeout);
             case "item":
                 Object key = parameters.get("text") == null ? parameters.get("index") : parameters.get("text");
+
                 if (key == null) {
                     throw new EngineException(EngineException.INVALID, "The text or the index is missing.");
                 }
+
                 return items.findItem(getText(parameters, "ref", true), key, timeout);
             case "node":
                 return items.findNode(getText(parameters, "ref", true), getTexts(parameters, "path"),
                     getNumber(parameters, "wait"), timeout);
             case "expand":
                 items.setExpanded(getText(parameters, "ref", true), true, getNumber(parameters, "wait"), timeout);
+
                 return null;
             case "collapse":
                 items.setExpanded(getText(parameters, "ref", true), false, 0, timeout);
+
                 return null;
             case "files":
                 items.chooseFiles(getText(parameters, "ref", true), getTexts(parameters, "paths"), timeout);
+
                 return null;
             case "contextMenu":
                 menus.chooseContext(getText(parameters, "ref", true), getTexts(parameters, "path"), input,
                     getNumber(parameters, "wait"), timeout);
+
                 return null;
             case "menu":
                 menus.choose(getText(parameters, "ref", true), getTexts(parameters, "path"),
                     getNumber(parameters, "wait"), timeout);
+
                 return null;
             case "call":
                 return invokeMember(getText(parameters, "ref", true), component -> Members.call(component,
@@ -113,14 +131,17 @@ final class Commands {
             case "set":
                 return invokeMember(getText(parameters, "ref", true), component -> {
                     Members.set(component, getText(parameters, "member", true), parameters.get("value"));
+
                     return null;
                 }, timeout);
             case "actions":
                 input.perform(getList(parameters, "steps"), getText(parameters, "ref", true),
                     Boolean.TRUE.equals(parameters.get("real")), timeout);
+
                 return null;
             case "release":
                 input.release(Boolean.TRUE.equals(parameters.get("real")), timeout);
+
                 return null;
             case "capture":
                 return actions.capture(getText(parameters, "ref", true), timeout);
@@ -129,13 +150,14 @@ final class Commands {
         }
     }
 
+    // Finds a cell by its row number or by the texts of its row.
     private Object findCell(Map<String, Object> parameters, long timeout) throws Exception {
         Long row = parameters.get("row") == null ? null : Long.valueOf(getNumber(parameters, "row"));
         Map<String, Object> where = parameters.get("where") == null
             ? new LinkedHashMap<>()
             : Json.asObject(parameters.get("where"));
 
-        // Without this check an empty condition would match the first row.
+        // Without this check an empty condition matches the first row.
         if (row == null && where.isEmpty()) {
             throw new EngineException(EngineException.INVALID, "The row or a condition is missing.");
         }
@@ -143,6 +165,7 @@ final class Commands {
         return items.findCell(getText(parameters, "ref", true), row, where, parameters.get("column"), timeout);
     }
 
+    // Reads, writes or calls one of the allowed members on the event thread.
     private Object invokeMember(String reference, MemberCall call, long timeout) throws Exception {
         Component component = registry.resolve(reference);
 
@@ -154,6 +177,7 @@ final class Commands {
         return EventThread.call(() -> call.run(component), timeout);
     }
 
+    // A missing list counts as empty, and any other type is a mistake of the caller.
     @SuppressWarnings("unchecked")
     private static List<Object> getList(Map<String, Object> parameters, String name) {
         Object value = parameters.get(name);
@@ -165,6 +189,7 @@ final class Commands {
         return value == null ? new ArrayList<>() : (List<Object>) value;
     }
 
+    // Numbers in the list count as text, because labels can look like numbers.
     private static List<String> getTexts(Map<String, Object> parameters, String name) {
         List<String> texts = new ArrayList<>();
         getList(parameters, name).forEach(i -> texts.add(String.valueOf(i)));
@@ -172,6 +197,7 @@ final class Commands {
         return texts;
     }
 
+    // Refuses a missing or fractional number, because rows and columns are whole.
     private static int getNumber(Map<String, Object> parameters, String name) {
         Object value = parameters.get(name);
 
@@ -186,6 +212,7 @@ final class Commands {
         Object run(Component component) throws Exception;
     }
 
+    // Returns null for a missing text only when the caller allows it.
     private static String getText(Map<String, Object> parameters, String name, boolean isRequired) {
         Object value = parameters.get(name);
 

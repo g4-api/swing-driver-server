@@ -1,37 +1,69 @@
 # Swing Inspector
 
-The Swing Inspector (`Swing.DriverServer.Inspector`) shows the controls of a Java Swing application, suggests locators
-for them and runs actions on them. It uses the same code as the driver, so what works here also works over WebDriver.
+The Swing Inspector shows the controls of a Java Swing application, suggests locators for them and runs actions on them.
+It runs on Windows, Linux and macOS. Everything it does goes through the routes of the driver, so what works here also
+works in your own program.
 
 It works in two ways:
 
-1. **Without a driver:** choose a Swing application on this computer and press **Inspect**.
-2. **Through a driver:** use **Create session**, like in Appium Inspector. The application can be on another computer.
+1. **On this computer:** choose a Swing application and press **Inspect**. The inspector starts a driver of its own for
+   this, which only this computer can reach.
+2. **Through any driver:** use **Create session**, like in Appium Inspector. The application can be on another computer.
 
 ## Requirements
 
-1. The inspector starts without Java and without a driver.
-2. Inspecting an application on this computer needs the same Windows user as the application. When the application
-   runs as administrator, start the inspector as administrator too.
+1. A release needs neither Java, .NET nor a running driver.
+2. Inspecting an application on this computer needs the same user as the application. When the application runs as
+   administrator, start the inspector as administrator too.
 3. The inspector loads an agent into the application only after you press **Inspect**. Listing the applications
    changes nothing in them. The agent stays in the application until the application ends.
-4. The releases can also inspect 32-bit applications. Your own build needs `-JdkPathX86`, or a 32-bit Java in
-   `SwingAgent:AttachRuntimeX86` in `appsettings.json`.
+4. The Windows release can also inspect 32-bit applications.
 
 ## Start
 
-1. Build the agent once, then start the inspector.
+1. Download `Swing.DriverServer.Inspector.<version>` for your system from the
+   [releases page](https://github.com/g4-api/swing-driver-server/releases), extract it and start the program.
 
-    ```powershell
-    .\scripts\Build-SwingAgent.ps1
-    dotnet run --project src\Swing.DriverServer.Inspector
-    ```
+    | System | Program |
+    | --- | --- |
+    | Windows | `G4 Swing Inspector.exe` |
+    | Linux | `g4-swing-inspector` |
+    | macOS | `G4 Swing Inspector.app` |
 
 2. Choose the application at **Application** and press **Inspect**. The button next to the list reads it again.
 3. Hover over a control. It gets a frame, and the inspector shows it in the tree.
 4. Press Shift+F5 to pause. The selection now stays, and the **Locators** tab shows the suggestions.
 
-The [simulator](simulator.md) is a good first application.
+The [simulator](simulator.md) is a good first application, and the
+[learning path](learning-path/06-use-the-inspector.md) shows the first steps with pictures.
+
+### First start on Linux and macOS
+
+Apple has not signed the files, so macOS blocks them after a download. Allow the program once:
+
+```bash
+xattr -dr com.apple.quarantine "G4 Swing Inspector.app"
+```
+
+When Linux stops the program with a message about the *SUID sandbox helper*, give the helper its rights once, in the
+folder of the inspector:
+
+```bash
+sudo chown root chrome-sandbox
+sudo chmod 4755 chrome-sandbox
+```
+
+### Start from the source code
+
+Build the [driver](../README.md#build-and-run) first. Then use Node.js 22 or newer:
+
+```bash
+cd src/swing-inspector
+npm install
+npx electron .
+```
+
+`SWING_INSPECTOR_DRIVER` can name another driver program to start.
 
 ## Window
 
@@ -39,7 +71,7 @@ The [simulator](simulator.md) is a good first application.
 | --- | --- |
 | Top | The switches Highlighter and Follow focus, and Pause or Resume |
 | Left | The application, the open sources, Create session, Disconnect and the tree |
-| Middle | Driver sessions only: a screenshot. Hover or click to select a control |
+| Middle | A screenshot of the window. Click a control to select it |
 | Right | The type, the name and the path of the control, and four tabs |
 | Bottom | The last action or the last error |
 
@@ -65,12 +97,20 @@ An action changes the real application, and runs only when you press its button.
 
 1. Enter the address of the driver, by default `http://localhost:5557/wd/hub`.
 2. Fill in the form, or edit the JSON. Both show the same settings, and settings without a field stay in the JSON.
-3. Start an application with **Application**, or attach to a running one with its process, main class or window title.
-4. To use the settings again, save them under a name. They are stored in
-   `%APPDATA%\G4\SwingInspector\capability-sets.json`.
+3. Start an application with **Application**, or attach to a running one with its process, its main class or, on
+   Windows, its window title.
+4. To use the settings again, save them under a name.
 5. Press **Create session**. To join a session that another program created, use **Attach to open session**.
 
 **Disconnect** and closing the inspector end only the sessions that the inspector created.
+
+The saved settings are in the file `capability-sets.json`:
+
+| System | Folder |
+| --- | --- |
+| Windows | `%APPDATA%\G4\SwingInspector` |
+| Linux | `~/.config/G4/SwingInspector` |
+| macOS | `~/Library/Application Support/G4/SwingInspector` |
 
 ## Keyboard shortcuts
 
@@ -90,5 +130,9 @@ inspector says so.
 
 1. The frame on the desktop appears for applications on this computer only. For a driver on another computer, use the
    screenshot.
-2. The frame was checked on a screen with 100% scaling. Other scaling is calculated and covered by unit tests only.
-3. JavaFX and browser panels inside a Swing window appear as one control.
+2. On Linux, the frame and the shortcuts need X11. Under Wayland they may not appear, and the tree and the screenshot
+   still work.
+3. macOS can ask for a permission before the shortcuts work.
+4. On Linux and macOS the list shows every Java program of the user, because only Windows tells which one has a window.
+5. The frame was checked on a screen with 100% scaling. Other scaling is calculated and covered by unit tests only.
+6. JavaFX and browser panels inside a Swing window appear as one control.

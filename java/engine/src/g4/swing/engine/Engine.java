@@ -13,6 +13,7 @@ public final class Engine {
     /** One registry for all connections, so a control keeps its reference across sessions. */
     private static final ComponentRegistry REGISTRY = new ComponentRegistry();
 
+    // Holds only static members, so nobody creates one.
     private Engine() {
     }
 
@@ -29,6 +30,7 @@ public final class Engine {
         thread.start();
     }
 
+    // Reads where the driver listens and opens the connection. A failure must not reach the application.
     private static void open(String connectionFile) {
         try {
             Properties connection = readOnce(new File(connectionFile));
