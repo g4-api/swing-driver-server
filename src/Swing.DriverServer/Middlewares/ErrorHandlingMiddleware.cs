@@ -33,6 +33,7 @@ public class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorHandling
             message
         );
 
+        // Use the shape of a WebDriver error, because clients cannot read the default one of ASP.NET.
         return new ObjectResult(NewResponse(exception))
         {
             StatusCode = GetStatusCode(exception.Error)
@@ -46,6 +47,7 @@ public class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorHandling
     /// <returns>A task that completes when the response is written.</returns>
     public async Task InvokeAsync(HttpContext context)
     {
+        // Let the request run, and turn whatever it throws into an answer of the protocol.
         try
         {
             await next(context).ConfigureAwait(false);
@@ -79,6 +81,8 @@ public class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorHandling
             }
 
             context.Response.StatusCode = GetStatusCode(exception.Error);
+
+            // Send the error in the body, where every WebDriver client looks for it.
             await context.Response.WriteAsJsonAsync(NewResponse(exception)).ConfigureAwait(false);
         }
     }
@@ -104,11 +108,13 @@ public class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorHandling
     {
         var data = new Dictionary<string, object>(exception.ErrorData);
 
+        // Add the exact Swing reason for clients that know it; others ignore the field.
         if (exception.ErrorKind is not null)
         {
             data[SwingErrorKinds.DataKey] = exception.ErrorKind;
         }
 
+        // The names and the empty stack trace are fixed by the protocol.
         return new Dictionary<string, object>
         {
             ["value"] = new Dictionary<string, object>

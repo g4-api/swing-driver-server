@@ -20,6 +20,7 @@ import javax.swing.JScrollPane;
 final class Layouts {
     private static final int GAP = 12;
 
+    // Holds only static members, so nobody creates one.
     private Layouts() {
     }
 
@@ -30,6 +31,7 @@ final class Layouts {
         return component;
     }
 
+    // Creates a button with a name that a locator can use.
     static JButton button(String name, String text, ActionListener listener) {
         JButton button = name(name, new JButton(text));
         button.addActionListener(listener);
@@ -37,6 +39,7 @@ final class Layouts {
         return button;
     }
 
+    // Puts a title and a hint above the content.
     static JPanel screen(String title, String hint, JComponent content) {
         JLabel heading = new JLabel(title);
         heading.setFont(G4Theme.getStrongFont(20f));
@@ -52,9 +55,11 @@ final class Layouts {
         return panel;
     }
 
+    // Puts controls beside each other.
     static JPanel row(Component... components) {
         JPanel panel = new JPanel(new GridBagLayout());
         GridBagConstraints place = new GridBagConstraints();
+
         for (Component component : components) {
             panel.add(component, place);
             place.insets = new Insets(0, GAP, 0, 0);
@@ -82,6 +87,7 @@ final class Layouts {
         return panel;
     }
 
+    // Puts scroll bars around a control.
     static JScrollPane scroll(String name, Component component, int width, int height) {
         JScrollPane pane = name(name, new JScrollPane(component));
         pane.setPreferredSize(new Dimension(width, height));

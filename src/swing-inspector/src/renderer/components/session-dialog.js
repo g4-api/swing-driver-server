@@ -65,6 +65,7 @@ export class SessionDialog {
         this.isJoining = false;
         this.sets = [];
 
+        // Start with the address of a driver on this computer, which most users have.
         connectTabs(this.dialog.querySelector('[role="tablist"]'), (panelId) => this.onTabSelected(panelId));
         getElement('driver-url').value = DEFAULT_DRIVER_URL;
         getElement('open-driver-url').value = DEFAULT_DRIVER_URL;
@@ -82,6 +83,7 @@ export class SessionDialog {
             value: `${application.processId}`
         }));
 
+        // Open at once and read the saved sets afterwards, so a slow disk does not delay the dialog.
         setOptions(getElement('fill-application'), items, 'No Swing application on this computer');
         this.showStatus('');
         this.dialog.showModal();
@@ -99,14 +101,14 @@ export class SessionDialog {
             'format-json': () => {
                 this.capabilities.value = formatCapabilities(readCapabilities(this.capabilities.value));
             },
-            'refresh-sessions': () => this.refreshSessions(),
+            'refresh-sessions': () => this.updateSessions(),
             'rename-set': () => this.renameSet(),
             'save-set': () => this.saveSet(),
-            'submit-session': () => this.submit()
+            'submit-session': () => this.connectSession()
         };
 
         for (const [id, command] of Object.entries(commands)) {
-            getElement(id).addEventListener('click', () => this.run(command));
+            getElement(id).addEventListener('click', () => this.invokeCommand(command));
         }
 
         getElement('open-session-id').addEventListener('change', () => this.updateCommands());
@@ -134,6 +136,46 @@ export class SessionDialog {
         this.capabilities.addEventListener('input', () => this.updateForm());
     }
 
+    /** Creates or joins the session and hands it to the inspector. */
+    async connectSession() {
+        const urlField = this.isJoining
+            ? 'open-driver-url'
+            : 'driver-url';
+
+        // Join or create the session before the dialog closes, so a failure keeps the input.
+        const client = new DriverClient(getElement(urlField).value, this.bridge.sendRequest);
+
+        if (this.isJoining) {
+            this.showStatus('Joining the session…');
+            await client.connectSession(getElement('open-session-id').value);
+        } else {
+            this.showStatus('Creating the session…');
+            await client.newSession(readCapabilities(this.capabilities.value));
+        }
+
+        this.dialog.close();
+
+        // The inspector reports its own failures, so the dialog does not wait for the first reading.
+        this.inspector.connect(client);
+    }
+
+    /** Runs a command, blocks the buttons meanwhile, and shows a failure. */
+    async invokeCommand(command) {
+        // Block the buttons, so a second click cannot start a second session.
+        this.isBusy = true;
+        this.updateCommands();
+
+        // Show the reason in the dialog, where the user can correct the input.
+        try {
+            await command();
+        } catch (error) {
+            this.showStatus(error.message);
+        } finally {
+            this.isBusy = false;
+            this.updateCommands();
+        }
+    }
+
     /** Changes the buttons for the opened tab. */
     onTabSelected(panelId) {
         this.isJoining = panelId === OPEN_SESSION_PANEL;
@@ -143,18 +185,8 @@ export class SessionDialog {
         this.updateCommands();
 
         if (this.isJoining) {
-            this.run(() => this.refreshSessions());
+            this.invokeCommand(() => this.updateSessions());
         }
-    }
-
-    /** Reads the open sessions of the driver. */
-    async refreshSessions() {
-        const client = new DriverClient(getElement('open-driver-url').value, this.bridge.sendRequest);
-        const sessions = await client.getSessions();
-        const items = sessions.map((session) => ({ text: session, value: session }));
-
-        setOptions(getElement('open-session-id'), items, 'No open sessions on this driver');
-        this.showStatus(`${sessions.length} open session(s).`);
     }
 
     /** Deletes the chosen set. */
@@ -168,21 +200,6 @@ export class SessionDialog {
         const name = getElement('set-name').value.trim();
         const sets = renameCapabilitySet(this.sets, getElement('saved-set').value, name);
         await this.saveSets(sets, name, `The set is now '${name}'.`);
-    }
-
-    /** Runs a command, blocks the buttons meanwhile, and shows a failure. */
-    async run(command) {
-        this.isBusy = true;
-        this.updateCommands();
-
-        try {
-            await command();
-        } catch (error) {
-            this.showStatus(error.message);
-        } finally {
-            this.isBusy = false;
-            this.updateCommands();
-        }
     }
 
     /** Saves the address and the capabilities under the name of the field. */
@@ -246,27 +263,6 @@ export class SessionDialog {
         getElement('session-status').textContent = text;
     }
 
-    /** Creates or joins the session and hands it to the inspector. */
-    async submit() {
-        const urlField = this.isJoining
-            ? 'open-driver-url'
-            : 'driver-url';
-        const client = new DriverClient(getElement(urlField).value, this.bridge.sendRequest);
-
-        if (this.isJoining) {
-            this.showStatus('Joining the session…');
-            await client.connectSession(getElement('open-session-id').value);
-        } else {
-            this.showStatus('Creating the session…');
-            await client.newSession(readCapabilities(this.capabilities.value));
-        }
-
-        this.dialog.close();
-
-        // The inspector reports its own failures, so the dialog does not wait for the first reading.
-        this.inspector.connect(client);
-    }
-
     /** Tests whether the JSON can be read, and says what is wrong with it. */
     testCapabilities() {
         try {
@@ -283,6 +279,7 @@ export class SessionDialog {
 
     /** Switches off the commands that cannot run now. */
     updateCommands() {
+        // Work out first what the fields allow.
         const isValid = this.testCapabilities();
         const isNamed = getElement('set-name').value.trim() !== '';
         const isSetSelected = getElement('saved-set').value !== '';
@@ -290,6 +287,7 @@ export class SessionDialog {
             ? getElement('open-session-id').value !== ''
             : isValid;
 
+        // Then block every button that has nothing to work on.
         getElement('delete-set').disabled = !isSetSelected;
         getElement('fill-form').disabled = getElement('fill-application').value === '';
         getElement('format-json').disabled = !isValid;
@@ -309,5 +307,15 @@ export class SessionDialog {
         }
 
         this.updateCommands();
+    }
+
+    /** Reads the open sessions of the driver. */
+    async updateSessions() {
+        const client = new DriverClient(getElement('open-driver-url').value, this.bridge.sendRequest);
+        const sessions = await client.getSessions();
+        const items = sessions.map((session) => ({ text: session, value: session }));
+
+        setOptions(getElement('open-session-id'), items, 'No open sessions on this driver');
+        this.showStatus(`${sessions.length} open session(s).`);
     }
 }

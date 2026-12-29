@@ -24,6 +24,7 @@ final class Items {
     /** A control with more items reports only the visible ones, so a large table does not slow down every search. */
     static final int MAXIMUM_ITEMS = 1000;
 
+    // Holds only static members, so nobody creates one.
     private Items() {
     }
 
@@ -32,12 +33,15 @@ final class Items {
         if (owner instanceof JTable) {
             return TableItems.getRows((JTable) owner);
         }
+
         if (owner instanceof JTableHeader) {
             return TableItems.getColumns((JTableHeader) owner);
         }
+
         if (owner instanceof JTree) {
             return TreeItem.getRoots((JTree) owner);
         }
+
         if (owner instanceof JList || owner instanceof JComboBox || owner instanceof JTabbedPane) {
             return ListItem.getItems(owner);
         }
@@ -69,6 +73,7 @@ final class Items {
             return null;
         }
 
+        // The first part names the kind of the item, and the others are its positions.
         String[] parts = reference.substring(start + 1).split("\\.");
         List<Integer> positions = new ArrayList<>();
         Item item = null;
@@ -81,6 +86,7 @@ final class Items {
             throw newStaleException(reference);
         }
 
+        // Look the item up again every time, because the data can change between two requests.
         if (owner instanceof JTable) {
             item = TableItems.resolve((JTable) owner, positions);
         } else if (owner instanceof JTableHeader) {
@@ -103,11 +109,13 @@ final class Items {
         if (owner instanceof JTable) {
             return TableItems.getCellAt((JTable) owner, point);
         }
+
         if (owner instanceof JTableHeader) {
             int column = ((JTableHeader) owner).columnAtPoint(point);
 
             return column < 0 ? null : new TableItems.Column((JTableHeader) owner, column);
         }
+
         if (owner instanceof JTree) {
             return TreeItem.getNodeAt((JTree) owner, point);
         }
@@ -130,6 +138,7 @@ final class Items {
         return isMissing ? value == null ? "" : value.toString() : text;
     }
 
+    // Tells the client to search again.
     private static EngineException newStaleException(String reference) {
         return new EngineException(EngineException.STALE, "The item '" + reference + "' no longer exists.");
     }

@@ -71,6 +71,7 @@ internal static class JavaTestEnvironment
     {
         var root = Environment.GetEnvironmentVariable(JavaVariable);
 
+        // Skip instead of failing, because a computer without the JDKs can still run the other tests.
         if (string.IsNullOrWhiteSpace(root))
         {
             Assert.Inconclusive($"Set {JavaVariable} to run the live tests.");
@@ -86,6 +87,7 @@ internal static class JavaTestEnvironment
             : "java";
         var path = Path.Combine(root, folderName, "bin", programName);
 
+        // Skip also when this version is not installed or the Java parts were not built.
         if (!File.Exists(path) || !File.Exists(FixturePath))
         {
             Assert.Inconclusive($"'{path}' or '{FixturePath}' is missing.");
@@ -124,6 +126,7 @@ internal static class JavaTestEnvironment
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
 
+        // Walk up from the test program, so the tests work from every build folder.
         while (directory is not null && !Directory.Exists(Path.Combine(
             directory.FullName,
             "scripts"

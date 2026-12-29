@@ -28,6 +28,8 @@ internal static partial class NativeMethods
 
         // The callback is a function pointer, so the list travels through a handle.
         var handle = GCHandle.Alloc(windows);
+
+        // Free the handle in every case, because a leaked one keeps the list alive for ever.
         try
         {
             _ = SearchWindow(&AddWindow, GCHandle.ToIntPtr(handle));

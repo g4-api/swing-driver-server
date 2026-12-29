@@ -36,6 +36,7 @@ string GetOption(string name)
 {
     var index = Array.IndexOf(args, name) + 1;
 
+    // An option without a value counts as missing, so the default applies.
     return index > 0 && index < args.Length
         ? args[index]
         : null;

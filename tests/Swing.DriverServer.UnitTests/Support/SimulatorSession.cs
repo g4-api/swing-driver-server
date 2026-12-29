@@ -66,6 +66,7 @@ internal sealed class SimulatorSession : IAsyncDisposable
             "60"
         ];
 
+        // Keep the window away from the person at this computer, unless the test needs the real mouse.
         if (!isRealInput)
         {
             arguments.Add("--offscreen");
@@ -83,6 +84,8 @@ internal sealed class SimulatorSession : IAsyncDisposable
         {
             [SwingOptionsModel.CapabilityName] = options
         };
+
+        // Create the session through the public route, as a client does.
         var created = await SendAsync(
             client,
             HttpMethod.Post,
@@ -125,6 +128,7 @@ internal sealed class SimulatorSession : IAsyncDisposable
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
+        // Ending the session also ends the simulator, because the driver started it.
         using var response = await _client.DeleteAsync(_route);
     }
 
@@ -237,10 +241,12 @@ internal sealed class SimulatorSession : IAsyncDisposable
     /// <returns>The W3C error code and the message.</returns>
     public async Task<SimulatorError> GetErrorAsync(string path, object body)
     {
+        // Read the answer without checking the status, because the caller expects a failure.
         using var response = await _client.PostAsJsonAsync(_route + path, body);
         var document = await response.Content.ReadFromJsonAsync<JsonElement>();
         var value = document.GetProperty("value");
 
+        // Give null instead of an error when the request succeeded, so the test can say so.
         return value.ValueKind == JsonValueKind.Object && value.TryGetProperty(
             "error",
             out var error
@@ -282,15 +288,19 @@ internal sealed class SimulatorSession : IAsyncDisposable
         request.Content = body is null
             ? null
             : JsonContent.Create(body);
+
+        // Send the request and keep its text, which explains a failure.
         using var response = await client.SendAsync(request);
         var text = await response.Content.ReadAsStringAsync();
 
+        // Fail with the request and the answer, so the log shows the reason.
         if (!response.IsSuccessStatusCode)
         {
             var message = $"{method} {path}: {text}";
             throw new InvalidOperationException(message);
         }
 
+        // Copy the value, because the document is released with this method.
         using var document = JsonDocument.Parse(text);
 
         return document.RootElement.GetProperty("value").Clone();

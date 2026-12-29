@@ -91,6 +91,7 @@ final class InputActions {
 
     /** Releases every key and button that is still pressed. */
     void release(boolean isReal, long timeout) throws Exception {
+        // Release the buttons before the keys, so a drag ends with the keys that it began with.
         for (Integer button : pressedButtons.toArray(new Integer[0])) {
             if (isReal) {
                 getRobot().mouseRelease(InputEvent.getMaskForButton(button));
@@ -109,10 +110,12 @@ final class InputActions {
             }
         }
 
+        // Start the next request without a memory of these clicks.
         clickCount = 0;
         EventThread.waitForEvents(timeout);
     }
 
+    // Plays one step as an event of the application, without the real mouse and keyboard.
     private void play(Map<String, Object> step, Window current, long timeout) throws Exception {
         String type = (String) step.get("type");
 
@@ -195,9 +198,11 @@ final class InputActions {
         return component == null ? window : component;
     }
 
+    // Presses a button and counts quick presses at one place, which makes a double click.
     private void pressButton(int button, long timeout) throws Exception {
         EventThread.call(() -> {
             ComponentTree.assertNotBlocked(window);
+
             return null;
         }, timeout);
 
@@ -212,6 +217,7 @@ final class InputActions {
         postMouse(MouseEvent.MOUSE_PRESSED, position, button, clickCount);
     }
 
+    // Releases a button, and adds the click when the mouse stayed in place, as Java does.
     private void releaseButton(int button) {
         if (!pressedButtons.remove(button)) {
             return;
@@ -225,6 +231,7 @@ final class InputActions {
         }
     }
 
+    // Queues a mouse event at a place of the screen for the control that takes it.
     private void postMouse(int id, Point screen, int button, int clicks) {
         boolean isMenuTrigger = button == MouseEvent.BUTTON3 && id == MouseEvent.MOUSE_RELEASED;
 
@@ -232,21 +239,24 @@ final class InputActions {
             screen.y - sourceLocation.y, clicks, isMenuTrigger, button));
     }
 
+    // Turns pixels into notches of the wheel, which is all that Java knows.
     private void scroll(int distance, int modifiers) {
         if (distance == 0) {
             return;
         }
 
-        // A short distance is still one notch, because half a notch would do nothing.
+        // A short distance is still one notch, because half a notch does nothing.
         int notches = (int) (Math.signum(distance) * Math.max(Math.round(Math.abs(distance) / WHEEL_NOTCH), 1));
         post(new MouseWheelEvent(source, MouseEvent.MOUSE_WHEEL, System.currentTimeMillis(),
             getModifiers() | modifiers, position.x - sourceLocation.x, position.y - sourceLocation.y, 0,
             false, MouseWheelEvent.WHEEL_UNIT_SCROLL, WHEEL_LINES, notches));
     }
 
+    // Presses a key, unless a modal dialog blocks the window.
     private void pressKey(char key, long timeout) throws Exception {
         EventThread.call(() -> {
             ComponentTree.assertNotBlocked(window);
+
             return null;
         }, timeout);
         pressedKeys.add(key);
@@ -260,6 +270,7 @@ final class InputActions {
         }
     }
 
+    // Releases a key that is down, and ignores any other.
     private void releaseKey(char key) {
         if (!pressedKeys.remove(key)) {
             return;
@@ -275,6 +286,7 @@ final class InputActions {
         }
     }
 
+    // Sends Shift, Control, Alt or Meta alone, for controls that watch these keys.
     private static void sendModifier(Window window, int id, char key, int modifiers) {
         Component target = getFocusOwner(window);
         target.dispatchEvent(new KeyEvent(target, id, System.currentTimeMillis(), modifiers,
@@ -288,12 +300,14 @@ final class InputActions {
         return owner == null ? window : owner;
     }
 
+    // Collects the keys and buttons that are down, because every event carries them.
     private int getModifiers() {
         int modifiers = 0;
 
         for (char key : pressedKeys) {
             modifiers |= KeyMap.getModifier(key);
         }
+
         for (int button : pressedButtons) {
             modifiers |= InputEvent.getMaskForButton(button);
         }
@@ -301,10 +315,12 @@ final class InputActions {
         return modifiers;
     }
 
+    // Uses the queue of the application, so the events keep their order.
     private static void post(InputEvent event) {
         Toolkit.getDefaultToolkit().getSystemEventQueue().postEvent(event);
     }
 
+    // Plays one step with the real mouse and keyboard of the computer.
     private void playReal(Map<String, Object> step, Window current, long timeout) throws Exception {
         String type = (String) step.get("type");
 
@@ -312,6 +328,7 @@ final class InputActions {
         takeFocus(window, timeout);
 
         Robot device = getRobot();
+
         switch (type) {
             case "pointerMove":
                 locate(step, current, timeout);
@@ -349,6 +366,7 @@ final class InputActions {
         EventThread.waitForEvents(timeout);
     }
 
+    // Presses a real key, and says which character the keyboard does not have.
     private static void pressRealKey(Robot device, char key) {
         try {
             device.keyPress(getCode(key));
@@ -358,6 +376,7 @@ final class InputActions {
         }
     }
 
+    // Brings the window to the front, because real input goes to whatever is there.
     private static void takeFocus(Window window, long timeout) throws Exception {
         if (window.isActive() || window.getType() == Window.Type.POPUP) {
             return;
@@ -367,6 +386,7 @@ final class InputActions {
             ComponentTree.assertNotBlocked(window);
             window.toFront();
             window.requestFocus();
+
             return null;
         }, timeout);
 
@@ -376,6 +396,7 @@ final class InputActions {
         }
     }
 
+    // Creates the robot only when real input is wanted, because it needs a screen.
     private Robot getRobot() throws AWTException {
         if (robot == null) {
             if (GraphicsEnvironment.isHeadless()) {
@@ -389,6 +410,7 @@ final class InputActions {
         return robot;
     }
 
+    // Finds the key code of a special key, a modifier or a character.
     private static int getCode(char key) {
         if (KeyMap.getModifier(key) != 0) {
             return KeyMap.getModifierCode(key);
@@ -399,6 +421,7 @@ final class InputActions {
             : KeyMap.getCode(key);
     }
 
+    // A missing number counts as zero, which the protocol uses as its default.
     private static int getNumber(Map<String, Object> step, String name) {
         Object value = step.get(name);
 

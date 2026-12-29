@@ -91,8 +91,8 @@ function newBridge(answers = {}) {
 async function newConnectedInspector(answers) {
     const bridge = newBridge(answers);
     const inspector = new Inspector(bridge, () => undefined);
-    await inspector.refreshApplications();
-    await inspector.inspectApplication(7);
+    await inspector.updateApplications();
+    await inspector.connectApplication(7);
 
     return { bridge, inspector };
 }
@@ -105,7 +105,7 @@ test('inspecting an application attaches to its process and reads it', async () 
     assert.equal(inspector.state.root.children.length, 1);
 
     // The same application is shown again and not attached twice.
-    await inspector.inspectApplication(7);
+    await inspector.connectApplication(7);
     assert.equal(bridge.calls.filter((call) => call === 'POST /session').length, 1);
 });
 
@@ -118,7 +118,7 @@ test('the mouse selects a control without its locators until the inspection is p
     assert.deepEqual(inspector.state.locators, []);
     assert.deepEqual(bridge.frames.at(-1), ['JTextField  order']);
 
-    await inspector.togglePause();
+    await inspector.switchPause();
     assert.equal(inspector.state.locators[0].value, 'order');
     assert.equal(inspector.state.locators[0].isUnique, true);
 });
@@ -150,14 +150,14 @@ test('navigation walks the tree and pauses the live inspection', async () => {
     const { inspector } = await newConnectedInspector();
     await inspector.selectNode('/w/a');
 
-    await inspector.navigate('nextSibling');
+    await inspector.moveSelection('nextSibling');
     assert.equal(inspector.state.selectedId, '/w/b');
     assert.equal(inspector.state.isPaused, true);
 
-    await inspector.navigate('nextSibling');
+    await inspector.moveSelection('nextSibling');
     assert.equal(inspector.state.status, 'There is no control in that direction.');
 
-    await inspector.navigate('parent');
+    await inspector.moveSelection('parent');
     assert.equal(inspector.isWindowSelected, true);
     assert.equal(inspector.isControlSelected, false);
 });

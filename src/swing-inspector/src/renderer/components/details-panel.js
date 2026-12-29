@@ -37,6 +37,7 @@ export class DetailsPanel {
         this.filter = getElement('property-filter');
         this.showAll = getElement('show-all');
 
+        // Fill the lists that never change, and then connect the buttons that read them.
         connectTabs(document.querySelector('.workspace [role="tablist"]'));
         setOptions(getElement('key'), KEYS.map(({ name }) => ({ text: name, value: name })), '');
         setOptions(getElement('member-kind'), MEMBER_KINDS, '');
@@ -55,6 +56,7 @@ export class DetailsPanel {
 
     /** Shows the attributes that pass the switch and the filter. */
     showProperties() {
+        // Search the names and the values, because the user can know either of them.
         const filter = this.filter.value.trim().toLowerCase();
         const properties = this.inspector.state.snapshot?.properties ?? [];
         const rows = properties
@@ -81,6 +83,8 @@ export class DetailsPanel {
     /** Shows another control. */
     showSelection() {
         const { header, selectedId, snapshot } = this.inspector.state;
+
+        // Offer only the actions that this type of control understands.
         const buttons = (snapshot?.actions ?? []).map((action) => {
             const button = newElement('button', 'button', action.label);
             button.type = 'button';
@@ -90,6 +94,7 @@ export class DetailsPanel {
             return button;
         });
 
+        // Show the control in all parts of the panel together, so they never describe two different ones.
         getElement('details-header').textContent = header;
         getElement('details-id').textContent = selectedId;
         getElement('action-list').replaceChildren(...buttons);
@@ -141,6 +146,8 @@ export class DetailsPanel {
         const card = newElement('article', 'locator-card');
         const body = newElement('div', 'locator-card__body');
         const heading = newElement('p', 'locator-card__heading');
+
+        // Mark a unique locator, because only that one finds the right control for certain.
         const countClass = locator.isUnique
             ? 'locator-card__count locator-card__count--unique'
             : 'locator-card__count';
@@ -149,12 +156,14 @@ export class DetailsPanel {
             : `${locator.matchCount} matches`;
         const copy = newElement('button', 'button button--icon');
 
+        // The button shows only a picture, so it needs a text for screen readers.
         copy.type = 'button';
         copy.title = 'Copy the locator';
         copy.setAttribute('aria-label', 'Copy locator');
         copy.append(newIcon('copy'));
         copy.addEventListener('click', () => this.inspector.copyText(locator.value));
 
+        // Put the card together: the strategy and the count above the locator, and the button beside them.
         heading.append(newElement('span', '', locator.strategy), newElement('span', countClass, countText));
         body.append(heading, newElement('code', 'locator-card__value', locator.value));
         card.append(body, copy);

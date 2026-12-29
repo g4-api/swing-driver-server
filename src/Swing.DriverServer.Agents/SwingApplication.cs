@@ -44,6 +44,7 @@ internal sealed class SwingApplication(ISwingAgent agent, Process process) : ISw
         // A launcher can end after it started the JVM, so end the JVM of the agent as well as the started process.
         if (isRunning && Agent.ProcessId != process.Id)
         {
+            // A program that starts its own JVM leaves two processes, so end the JVM first and then its starter.
             using var machine = GetProcess(Agent.ProcessId);
             await StopProcessAsync(machine).ConfigureAwait(false);
         }
@@ -59,11 +60,13 @@ internal sealed class SwingApplication(ISwingAgent agent, Process process) : ISw
     /// <returns>A task that completes when the process is gone or did not end in time.</returns>
     public static async Task StopProcessAsync(Process process)
     {
+        // Nothing to stop when the process is gone, or was never ours.
         if (process is null)
         {
             return;
         }
 
+        // End the children as well, so no helper of the application stays behind.
         try
         {
             process.Kill(entireProcessTree: true);
@@ -73,6 +76,7 @@ internal sealed class SwingApplication(ISwingAgent agent, Process process) : ISw
             // A part of the tree ended on its own meanwhile. The wait below still covers the process itself.
         }
 
+        // Wait for the end, so its files and ports are free when this returns. Give up after the limit.
         try
         {
             await process.WaitForExitAsync().WaitAsync(ExitTimeout).ConfigureAwait(false);
@@ -86,6 +90,7 @@ internal sealed class SwingApplication(ISwingAgent agent, Process process) : ISw
     // Opens a process by identifier, or returns null when it is gone.
     private static Process GetProcess(int processId)
     {
+        // The process can end at any moment, which is no failure when the goal is to end it.
         try
         {
             return Process.GetProcessById(processId);

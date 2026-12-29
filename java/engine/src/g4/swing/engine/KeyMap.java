@@ -38,6 +38,7 @@ final class KeyMap {
         for (int i = 0; i < 10; i++) {
             CODES.put((char) ('\uE01A' + i), KeyEvent.VK_NUMPAD0 + i);
         }
+
         for (int i = 0; i < 12; i++) {
             CODES.put((char) ('\uE031' + i), KeyEvent.VK_F1 + i);
         }
@@ -48,6 +49,7 @@ final class KeyMap {
         CODES.put('\b', KeyEvent.VK_BACK_SPACE);
     }
 
+    // Holds only static members, so nobody creates one.
     private KeyMap() {
     }
 

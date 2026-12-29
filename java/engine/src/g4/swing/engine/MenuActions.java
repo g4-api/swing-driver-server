@@ -41,9 +41,10 @@ final class MenuActions {
         };
 
         EventThread.call(() -> {
-            // An older menu would be taken for the new one.
+            // An older menu can be taken for the new one.
             close();
             MenuSelectionManager.defaultManager().addChangeListener(listener);
+
             return null;
         }, timeout);
 
@@ -66,6 +67,7 @@ final class MenuActions {
         choose(registry.resolve(reference), names, wait, timeout);
     }
 
+    // Opens one menu after the other and chooses the last item.
     private void choose(Component start, List<String> names, long wait, long timeout) throws Exception {
         if (names.isEmpty()) {
             throw new EngineException(EngineException.INVALID, "The path of the menu is empty.");
@@ -76,7 +78,8 @@ final class MenuActions {
         for (String name : names) {
             Component parent = current;
             JMenuItem next = Wait.until(
-                () -> EventThread.call(() -> find(parent == null ? getEntries(start, name) : open(parent), name), timeout),
+                () -> EventThread.call(
+                    () -> find(parent == null ? getEntries(start, name) : open(parent), name), timeout),
                 wait);
 
             if (next == null) {
@@ -94,7 +97,7 @@ final class MenuActions {
     /** Chooses one item, whether its menu is open or not. */
     void choose(JMenuItem item, long timeout) throws Exception {
         EventThread.call(() -> {
-            // Block here, before a menu opens above a dialog that would keep it from closing.
+            // Block here, before a menu opens above a dialog that keeps it from closing.
             ComponentTree.assertInteractable(item);
             Component parent = ComponentTree.getParent(item);
 
@@ -156,12 +159,14 @@ final class MenuActions {
         return Arrays.asList(((JMenu) component).getMenuComponents());
     }
 
+    // Closes every open menu, so a failure leaves none behind.
     private static Object close() {
         MenuSelectionManager.defaultManager().clearSelectedPath();
 
         return null;
     }
 
+    // Finds a visible item by its text.
     private static JMenuItem find(List<Component> entries, String name) {
         for (Component entry : entries) {
             if (entry instanceof JMenuItem && entry.isVisible() && name.equals(((JMenuItem) entry).getText())) {
@@ -204,6 +209,7 @@ final class MenuActions {
         return Collections.emptyList();
     }
 
+    // Finds the open menu that belongs to no menu bar.
     private static JPopupMenu getContextMenu() {
         for (MenuElement element : MenuSelectionManager.defaultManager().getSelectedPath()) {
             if (element instanceof JPopupMenu && !(((JPopupMenu) element).getInvoker() instanceof JMenu)) {
@@ -214,12 +220,15 @@ final class MenuActions {
         return null;
     }
 
+    // Collects the menu bars and the open menus below a control.
     private static void addMenus(Component component, List<Component> menus) {
         if (!component.isShowing()) {
             return;
         }
+
         if (component instanceof JMenuBar || component instanceof JPopupMenu) {
             menus.add(component);
+
             return;
         }
 

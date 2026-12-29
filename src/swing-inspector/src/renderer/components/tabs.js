@@ -13,6 +13,7 @@ export function connectTabs(tabList, onSelected = () => undefined) {
     const tabs = [...tabList.querySelectorAll('[role="tab"]')];
 
     const selectTab = (selected) => {
+        // Show one panel and hide the others, and let the Tab key reach only the open tab.
         for (const tab of tabs) {
             const isSelected = tab === selected;
             const panelId = tab.getAttribute('aria-controls');
@@ -22,10 +23,12 @@ export function connectTabs(tabList, onSelected = () => undefined) {
             document.getElementById(panelId).hidden = !isSelected;
         }
 
+        // Tell the owner last, when the new panel is already on the screen.
         onSelected(selected.getAttribute('aria-controls'));
     };
 
     const onKeyDown = (event) => {
+        // Leave every key but the two arrows to the page.
         const steps = { ArrowLeft: -1, ArrowRight: 1 };
         const step = steps[event.key];
 

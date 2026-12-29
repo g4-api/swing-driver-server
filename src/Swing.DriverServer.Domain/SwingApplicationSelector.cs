@@ -70,6 +70,7 @@ public static class SwingApplicationSelector
                 StringComparer.OrdinalIgnoreCase
             );
 
+        // Every given condition has to match, and a missing one matches everything.
         return isProcessMatch && isTitleMatch && TestMainClass(
             application.MainClass,
             options.MainClass
@@ -89,6 +90,7 @@ public static class SwingApplicationSelector
 
         var fileName = Path.GetFileName(actual);
 
+        // Accept the full name or its last part, which is what a user sees.
         return string.Equals(actual, name, StringComparison.OrdinalIgnoreCase)
             || string.Equals(fileName, name, StringComparison.OrdinalIgnoreCase);
     }

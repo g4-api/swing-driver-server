@@ -50,10 +50,14 @@ export class Inspector {
         this.selectionVersion = 0;
         this.source = null;
         this.tickCount = 0;
+
+        // Hovering selects a control, and a failure of it belongs in the status line.
         this.live = new LiveInspector({
             onError: (error) => this.showError(error),
-            onHit: (hit) => this.run(() => this.select(hit.id, false))
+            onHit: (hit) => this.invokeCommand(() => this.select(hit.id, false))
         });
+
+        // Everything that the window shows is in this one object, so each part can redraw itself from it.
         this.state = {
             applications: [],
             capture: null,
@@ -113,35 +117,7 @@ export class Inspector {
             : 'joined session';
         const displayName = `${client.address.host} – ${kind} ${client.sessionId.slice(0, 8)}`;
 
-        return this.run(() => this.addSource(new InspectorSource(client, displayName)));
-    }
-
-    /** Copies a text to the clipboard. */
-    copyText(text) {
-        return this.run(async () => {
-            await this.bridge.copyText(text);
-            this.showStatus('Copied.');
-        });
-    }
-
-    /** Leaves the source on the screen and shows the last other one. */
-    disconnect() {
-        return this.run(async () => {
-            const source = this.source;
-
-            if (source === null) {
-                return;
-            }
-
-            // Show another source first, so nothing uses this one while it ends.
-            await this.removeSource(source);
-            await source.close();
-
-            const suffix = source.client.isOwner
-                ? ''
-                : ' The session stays open on the driver.';
-            this.showStatus(`Left ${source.displayName}.${suffix}`);
-        });
+        return this.invokeCommand(() => this.addSource(new InspectorSource(client, displayName)));
     }
 
     /**
@@ -150,8 +126,8 @@ export class Inspector {
      * @param {number} processId - The process of the application.
      * @returns {Promise<void>} Completes when the application was read.
      */
-    inspectApplication(processId) {
-        return this.run(async () => {
+    connectApplication(processId) {
+        return this.invokeCommand(async () => {
             const known = this.state.sources.find((source) => source.applicationProcessId === processId);
 
             if (known) {
@@ -173,9 +149,37 @@ export class Inspector {
         });
     }
 
+    /** Copies a text to the clipboard. */
+    copyText(text) {
+        return this.invokeCommand(async () => {
+            await this.bridge.copyText(text);
+            this.showStatus('Copied.');
+        });
+    }
+
+    /** Leaves the source on the screen and shows the last other one. */
+    disconnect() {
+        return this.invokeCommand(async () => {
+            const source = this.source;
+
+            if (source === null) {
+                return;
+            }
+
+            // Show another source first, so nothing uses this one while it ends.
+            await this.removeSource(source);
+            await source.close();
+
+            const suffix = source.client.isOwner
+                ? ''
+                : ' The session stays open on the driver.';
+            this.showStatus(`Left ${source.displayName}.${suffix}`);
+        });
+    }
+
     /** Runs a quick action on the selection and shows what it changed. */
     invokeAction(action, text) {
-        return this.runOnSelection(async (id) => {
+        return this.invokeOnSelection(async (id) => {
             await this.source.invokeAction(id, action.id, text);
 
             return `${action.label}: ${id}`;
@@ -191,7 +195,7 @@ export class Inspector {
      * @returns {Promise<void>} Completes when the application was read again.
      */
     invokeMember(kind, name, argumentsText) {
-        return this.runOnSelection(async (id) => {
+        return this.invokeOnSelection(async (id) => {
             this.setState('invokeResult', { invokeResult: '' });
 
             const invocation = {
@@ -211,7 +215,7 @@ export class Inspector {
 
     /** Chooses an item in the menu bar of the selected window. The path has the form `File > Open`. */
     invokeMenu(pathText) {
-        return this.runOnSelection(async () => {
+        return this.invokeOnSelection(async () => {
             const path = pathText
                 .split('>')
                 .map((item) => item.trim())
@@ -223,8 +227,8 @@ export class Inspector {
     }
 
     /** Selects a neighbour of the selection in the tree. */
-    navigate(direction) {
-        return this.run(async () => {
+    moveSelection(direction) {
+        return this.invokeCommand(async () => {
             if (this.source === null || this.state.selectedId === '') {
                 return;
             }
@@ -242,32 +246,6 @@ export class Inspector {
         });
     }
 
-    /** Lists the Swing applications of this computer. */
-    refreshApplications() {
-        return this.run(async () => {
-            this.showStatus('Looking for Swing applications…');
-
-            const client = await this.newLocalClient();
-            const applications = await client.getApplications();
-            this.setState('applications', { applications });
-
-            const message = applications.length === 0
-                ? 'No Swing application is running on this computer.'
-                : `${applications.length} Swing application(s) on this computer.`;
-            this.showStatus(message);
-        });
-    }
-
-    /** Reads the application on the screen again. */
-    refreshSource() {
-        return this.run(() => this.loadSource());
-    }
-
-    /** Takes a new screenshot. */
-    refreshScreen() {
-        return this.run(() => this.loadScreen());
-    }
-
     /**
      * Selects the control at a place of the screenshot.
      *
@@ -275,7 +253,7 @@ export class Inspector {
      * @returns {Promise<void>} Completes when the control is shown.
      */
     selectAt(point) {
-        return this.run(async () => {
+        return this.invokeCommand(async () => {
             const hit = this.source === null || point === null
                 ? null
                 : await this.source.getHitAt(point);
@@ -292,7 +270,7 @@ export class Inspector {
 
     /** Selects a control of the tree. */
     selectNode(id) {
-        return this.run(async () => {
+        return this.invokeCommand(async () => {
             this.setPaused(true);
             await this.select(id, true);
         });
@@ -300,7 +278,7 @@ export class Inspector {
 
     /** Shows one of the open sources. */
     selectSource(source) {
-        return this.run(async () => {
+        return this.invokeCommand(async () => {
             if (source !== this.source) {
                 await this.switchSource(source);
             }
@@ -309,7 +287,7 @@ export class Inspector {
 
     /** Sends a key to the selection. */
     sendKey(key) {
-        return this.runOnSelection(async (id) => {
+        return this.invokeOnSelection(async (id) => {
             await this.source.sendText(id, key.text);
 
             return `Sent ${key.name} to ${id}.`;
@@ -354,16 +332,27 @@ export class Inspector {
 
     /** Maximizes the window of the selection. */
     setWindowMaximized() {
-        return this.runOnSelection(async () => {
+        return this.invokeOnSelection(async () => {
             await this.source.setWindowMaximized(this.state.snapshot.windowId);
 
             return 'The window is maximized.';
         });
     }
 
+    /** Pauses or resumes, and reads the locators that hovering leaves out. */
+    switchPause() {
+        this.setPaused(!this.state.isPaused);
+
+        const isLocatorsMissing = this.state.isPaused && this.state.selectedId !== '';
+
+        return isLocatorsMissing
+            ? this.invokeCommand(() => this.readLocators(this.state.selectedId))
+            : Promise.resolve();
+    }
+
     /** Brings the window of the selection to the front. */
     switchWindow() {
-        return this.runOnSelection(async () => {
+        return this.invokeOnSelection(async () => {
             await this.source.switchWindow(this.state.snapshot.windowId);
 
             return 'The window is in front.';
@@ -372,7 +361,7 @@ export class Inspector {
 
     /** Runs a locator and puts a frame around every match. */
     testLocator(strategy, value) {
-        return this.run(async () => {
+        return this.invokeCommand(async () => {
             this.setState('testResult', { testResult: '' });
 
             const { count, hits } = await this.source.findElements(strategy, value);
@@ -392,15 +381,20 @@ export class Inspector {
         });
     }
 
-    /** Pauses or resumes, and reads the locators that hovering leaves out. */
-    togglePause() {
-        this.setPaused(!this.state.isPaused);
+    /** Lists the Swing applications of this computer. */
+    updateApplications() {
+        return this.invokeCommand(async () => {
+            this.showStatus('Looking for Swing applications…');
 
-        const isLocatorsMissing = this.state.isPaused && this.state.selectedId !== '';
+            const client = await this.newLocalClient();
+            const applications = await client.getApplications();
+            this.setState('applications', { applications });
 
-        return isLocatorsMissing
-            ? this.run(() => this.loadLocators(this.state.selectedId))
-            : Promise.resolve();
+            const message = applications.length === 0
+                ? 'No Swing application is running on this computer.'
+                : `${applications.length} Swing application(s) on this computer.`;
+            this.showStatus(message);
+        });
     }
 
     /**
@@ -433,12 +427,14 @@ export class Inspector {
             return;
         }
 
+        // Only an application of this computer is under the mouse of this computer.
         if (source.isLocal) {
             await this.live.update(`desktop ${point.x},${point.y}`, () => source.getHitAtPointer());
         }
 
         this.tickCount++;
 
+        // Look for the focus less often than for the mouse, because it changes less often.
         const { isFollowFocus, isPaused } = this.state;
         const isFocusTick = this.tickCount % FOCUS_POLL_INTERVAL === 0;
         const isFocusWanted = isFocusTick && isFollowFocus && !isPaused && !this.isFocusPolling;
@@ -449,8 +445,18 @@ export class Inspector {
 
         // Look only once at a time, so a slow application does not collect waiting requests.
         this.isFocusPolling = true;
-        await this.run(() => this.selectFocused());
+        await this.invokeCommand(() => this.selectFocused());
         this.isFocusPolling = false;
+    }
+
+    /** Takes a new screenshot. */
+    updateScreen() {
+        return this.invokeCommand(() => this.readScreen());
+    }
+
+    /** Reads the application on the screen again. */
+    updateSource() {
+        return this.invokeCommand(() => this.readSource());
     }
 
     /** Adds an open source and shows it. */
@@ -484,8 +490,49 @@ export class Inspector {
         return this.showDesktopFrames();
     }
 
+    /**
+     * Runs a command and reports its failure in the status line.
+     *
+     * @param {Function} command - The command.
+     * @returns {Promise<void>} Completes in every case.
+     */
+    async invokeCommand(command) {
+        try {
+            await command();
+        } catch (error) {
+            await this.showError(error);
+        }
+    }
+
+    /**
+     * Runs a command on the selection and shows the application after it.
+     *
+     * @param {Function} command - Receives the path of the control and returns the text for the status line.
+     * @returns {Promise<void>} Completes in every case.
+     */
+    invokeOnSelection(command) {
+        return this.invokeCommand(async () => {
+            // Keep the control, because hovering can select another one while the command runs.
+            const id = this.state.selectedId;
+            const status = await command(id);
+
+            // The control itself can be gone, for example together with its dialog.
+            await this.readScreen();
+            this.setState('tree', { root: await this.source.getRoot() });
+            await this.select(id, true);
+            this.showStatus(status);
+        });
+    }
+
+    /** Returns a client of the driver that belongs to the inspector, and starts that driver when needed. */
+    async newLocalClient() {
+        const address = await this.bridge.startDriver();
+
+        return new DriverClient(address, this.bridge.sendRequest);
+    }
+
     /** Gets the locators of a control and shows them, unless another control was selected meanwhile. */
-    async loadLocators(id) {
+    async readLocators(id) {
         this.setState('locators', { locatorHint: 'Checking locators…', locators: [] });
 
         const locators = await this.source.getLocators(id);
@@ -501,7 +548,7 @@ export class Inspector {
     }
 
     /** Takes a screenshot of the source on the screen. */
-    async loadScreen() {
+    async readScreen() {
         const source = this.source;
 
         if (source === null) {
@@ -516,7 +563,7 @@ export class Inspector {
     }
 
     /** Reads the source on the screen. */
-    async loadSource() {
+    async readSource() {
         await this.clearState();
         const source = this.source;
 
@@ -541,15 +588,8 @@ export class Inspector {
             this.screens = await source.getScreens();
         }
 
-        await this.loadScreen();
+        await this.readScreen();
         this.showStatus(`${source.displayName}: ${root.children.length} window(s).`);
-    }
-
-    /** Returns a client of the driver that belongs to the inspector, and starts that driver when needed. */
-    async newLocalClient() {
-        const address = await this.bridge.startDriver();
-
-        return new DriverClient(address, this.bridge.sendRequest);
     }
 
     /** Takes a source from the list and shows the last other one. */
@@ -563,40 +603,6 @@ export class Inspector {
     }
 
     /**
-     * Runs a command and reports its failure in the status line.
-     *
-     * @param {Function} command - The command.
-     * @returns {Promise<void>} Completes in every case.
-     */
-    async run(command) {
-        try {
-            await command();
-        } catch (error) {
-            await this.showError(error);
-        }
-    }
-
-    /**
-     * Runs a command on the selection and shows the application after it.
-     *
-     * @param {Function} command - Receives the path of the control and returns the text for the status line.
-     * @returns {Promise<void>} Completes in every case.
-     */
-    runOnSelection(command) {
-        return this.run(async () => {
-            // Keep the control, because hovering can select another one while the command runs.
-            const id = this.state.selectedId;
-            const status = await command(id);
-
-            // The control itself can be gone, for example together with its dialog.
-            await this.loadScreen();
-            this.setState('tree', { root: await this.source.getRoot() });
-            await this.select(id, true);
-            this.showStatus(status);
-        });
-    }
-
-    /**
      * Shows a control. Locators take several searches, so hovering leaves them out.
      *
      * @param {string} id - The path of the control.
@@ -604,6 +610,7 @@ export class Inspector {
      * @returns {Promise<void>} Completes when everything about the control is shown.
      */
     async select(id, isDeliberate) {
+        // Number the selections, so a slow answer cannot replace a newer one.
         this.selectionVersion++;
         const version = this.selectionVersion;
         const snapshot = await this.source.getSnapshot(id);
@@ -613,18 +620,21 @@ export class Inspector {
             return;
         }
 
+        // Keep the old selection when the control disappeared meanwhile.
         if (snapshot === null) {
             this.showStatus(`${id} is gone.`);
             return;
         }
 
+        // Redraw the tree before the selection, because the new control can be missing in the old tree.
         this.setState('tree', { root: this.source.page?.root ?? this.state.root });
         this.setState('selection', { header: getHeader(snapshot.summary), selectedId: id, snapshot });
         this.showStatus(`Selected ${id}`);
         await this.showDesktopFrames();
 
+        // Search for locators only when the user stays at the control.
         if (isDeliberate || this.state.isPaused) {
-            await this.loadLocators(id);
+            await this.readLocators(id);
             return;
         }
 
@@ -668,7 +678,7 @@ export class Inspector {
         const source = this.source;
 
         if (isEnded && source !== null) {
-            await this.run(() => this.removeSource(source));
+            await this.invokeCommand(() => this.removeSource(source));
 
             // The session can still exist without its application, and nobody else would end it.
             await source.close().catch(() => undefined);
@@ -692,7 +702,7 @@ export class Inspector {
         this.source = source;
         this.onChange('sources');
 
-        return this.loadSource();
+        return this.readSource();
     }
 }
 

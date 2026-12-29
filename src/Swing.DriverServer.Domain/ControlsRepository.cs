@@ -128,6 +128,7 @@ public class ControlsRepository(SessionsRepository sessions, WindowsRepository w
         // Prefer the current window, because Java does not tell which of two windows is in front.
         var window = model.Window;
 
+        // Search the current window when the request names none, as every other route does.
         if (string.IsNullOrEmpty(window))
         {
             var current = await windows.GetWindowAsync(
@@ -143,6 +144,8 @@ public class ControlsRepository(SessionsRepository sessions, WindowsRepository w
             ["x"] = model.X,
             ["y"] = model.Y
         };
+
+        // The agent answers with the topmost control, or with nothing outside every control.
         var node = await InvokeAsync<SwingNodeModel>(
             session,
             SwingAgentMethods.GetElementAt,
@@ -150,6 +153,7 @@ public class ControlsRepository(SessionsRepository sessions, WindowsRepository w
             cancellationToken
         ).ConfigureAwait(false);
 
+        // Report an empty place as a missing element, which clients already handle.
         return node ?? throw new SwingDriverException(
             WebDriverErrorCodes.NoSuchElement,
             errorKind: null,
@@ -169,6 +173,7 @@ public class ControlsRepository(SessionsRepository sessions, WindowsRepository w
         CancellationToken cancellationToken
     )
     {
+        // Only Java knows the pointer in its own coordinates, also on a scaled screen.
         var node = await InvokeAsync<SwingNodeModel>(
             session,
             SwingAgentMethods.GetElementAtPointer,
@@ -176,6 +181,7 @@ public class ControlsRepository(SessionsRepository sessions, WindowsRepository w
             cancellationToken
         ).ConfigureAwait(false);
 
+        // Report a pointer outside the application as a missing element, which clients already handle.
         return node ?? throw new SwingDriverException(
             WebDriverErrorCodes.NoSuchElement,
             errorKind: null,
@@ -282,6 +288,7 @@ public class ControlsRepository(SessionsRepository sessions, WindowsRepository w
         CancellationToken cancellationToken
     )
     {
+        // Search the current window unless the request starts at a menu or a frame.
         var window = element is null
             ? await windows.GetWindowAsync(session, cancellationToken).ConfigureAwait(false)
             : null;
@@ -292,6 +299,7 @@ public class ControlsRepository(SessionsRepository sessions, WindowsRepository w
             ["wait"] = GetWait(session, model)
         };
 
+        // Choose the whole way in one request, because an open menu closes when the focus moves.
         await InvokeAsync<object>(
             session,
             SwingAgentMethods.ChooseMenu,
@@ -387,14 +395,18 @@ public class ControlsRepository(SessionsRepository sessions, WindowsRepository w
     {
         // Check everything first, so a mistake at the end does not leave half of the actions behind.
         var ticks = InputActionsFactory.NewSteps(model);
+
+        // Read the window and the mode once, so all steps of one request use the same.
         var window = await windows.GetWindowAsync(session, cancellationToken).ConfigureAwait(false);
         var isReal = sessions.GetSession(session).Options.RealInput;
         var steps = new List<Dictionary<string, object>>();
 
+        // Collect the steps up to the next pause, because one message keeps them close together in time.
         foreach (var (tickSteps, pause) in ticks)
         {
             steps.AddRange(tickSteps);
 
+            // Without a pause, the next tick can join the same message.
             if (pause == TimeSpan.Zero)
             {
                 continue;
@@ -409,9 +421,12 @@ public class ControlsRepository(SessionsRepository sessions, WindowsRepository w
                 cancellationToken
             ).ConfigureAwait(false);
             steps.Clear();
+
+            // Rest here and not in the agent, so the application stays free meanwhile.
             await Task.Delay(pause, cancellationToken).ConfigureAwait(false);
         }
 
+        // Send what is left after the last pause.
         await SendStepsAsync(
             session,
             window.Reference,
@@ -482,6 +497,7 @@ public class ControlsRepository(SessionsRepository sessions, WindowsRepository w
     // Requires a path without gaps.
     private static string[] GetPath(SwingPathModel model)
     {
+        // Accept only a complete path, because a missing name matches nothing.
         if (model.Path is { Length: > 0 } && Array.IndexOf(model.Path, value: null) < 0)
         {
             return model.Path;
@@ -501,6 +517,7 @@ public class ControlsRepository(SessionsRepository sessions, WindowsRepository w
         var wait = model?.Timeout ?? DefaultWait;
         var limit = sessions.GetSession(session).CommandTimeout;
 
+        // Accept only a wait that ends before the command does, so the caller gets the real reason.
         if (wait >= 0 && wait < limit.TotalMilliseconds)
         {
             return wait;
@@ -534,6 +551,7 @@ public class ControlsRepository(SessionsRepository sessions, WindowsRepository w
         CancellationToken cancellationToken
     )
     {
+        // Two pauses in a row leave nothing to send.
         if (steps.Count == 0)
         {
             return Task.CompletedTask;

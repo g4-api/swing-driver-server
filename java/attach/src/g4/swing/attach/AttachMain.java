@@ -12,6 +12,7 @@ import java.util.Base64;
  * cannot do this itself.</p>
  */
 public final class AttachMain {
+    // Holds only static members, so nobody creates one.
     private AttachMain() {
     }
 
@@ -22,16 +23,19 @@ public final class AttachMain {
         try {
             if (arguments.length == 1 && arguments[0].equals("list")) {
                 writeList();
+
                 return;
             }
 
             if (arguments.length == 4 && arguments[0].equals("attach")) {
                 VirtualMachine machine = VirtualMachine.attach(arguments[1]);
+
                 try {
                     machine.loadAgent(arguments[2], arguments[3]);
                 } finally {
                     machine.detach();
                 }
+
                 return;
             }
 
@@ -43,7 +47,10 @@ public final class AttachMain {
         }
     }
 
-    /** Writes one line per JVM except this one: the process and its main class or jar with arguments, in Base64 for any alphabet. */
+    /**
+     * Writes one line per JVM except this one: the process and its main class or jar with arguments, in Base64 for
+     * any alphabet.
+     */
     private static void writeList() {
         for (VirtualMachineDescriptor machine : VirtualMachine.list()) {
             if (machine.displayName().startsWith(AttachMain.class.getName())) {
@@ -55,6 +62,7 @@ public final class AttachMain {
         }
     }
 
+    // Ends with an exit code that is not zero, which is how the driver sees the failure.
     private static void fail(String message) {
         System.err.println(message);
         System.exit(1);

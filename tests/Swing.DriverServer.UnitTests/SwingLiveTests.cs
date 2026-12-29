@@ -93,6 +93,8 @@ public class SwingLiveTests
                 parameters,
                 Timeout
             );
+
+            // Act: remove the control and use its old reference.
             await fixture.SendAsync("remove", answer: "done remove");
             var stale = await Assert.ThrowsExactlyAsync<SwingDriverException>(
                 () => InvokeAsync<SwingNodeModel>(
@@ -112,6 +114,7 @@ public class SwingLiveTests
         // Act: attach a second time, as the next session does.
         await using (var application = await ConnectAsync(host, options))
         {
+            // Act: read the windows.
             var windows = await InvokeAsync<SwingNodeModel[]>(
                 application.Agent,
                 SwingAgentMethods.GetWindows,
@@ -206,6 +209,8 @@ public class SwingLiveTests
         await using (var application = await StartAsync(host, options))
         {
             processId = application.Agent.ProcessId;
+
+            // Act: wait for the window and read the tree.
             await WaitForWindowAsync(application.Agent, title);
             var tree = await InvokeAsync<SwingNodeModel[]>(
                 application.Agent,
@@ -278,6 +283,8 @@ public class SwingLiveTests
             var memory = string.Join(' ', JavaTestEnvironment.MemoryArguments);
             var command = $"\"{javaPath}\" {memory} -jar \"{JavaTestEnvironment.FixturePath}\" \"{title}\"";
             var launcherPath = Path.Combine(directory.FullName, "launcher.cmd");
+
+            // Arrange: write a starter for the current system.
             await File.WriteAllTextAsync(
                 launcherPath,
                 contents: OperatingSystem.IsWindows()
@@ -303,6 +310,8 @@ public class SwingLiveTests
             await using (var application = await StartAsync(host, options))
             {
                 processId = application.Agent.ProcessId;
+
+                // Act: wait for the window, which proves that the inner JVM loaded the agent.
                 await WaitForWindowAsync(application.Agent, title);
             }
 
@@ -398,6 +407,7 @@ public class SwingLiveTests
 
         while (true)
         {
+            // The application can hold the folder for a moment after its end, so try again until the limit.
             try
             {
                 directory.Delete(recursive: true);
@@ -429,6 +439,7 @@ public class SwingLiveTests
     {
         var watch = Stopwatch.StartNew();
 
+        // Look again until the window is open, because Java does not tell when.
         while (true)
         {
             var windows = await InvokeAsync<SwingNodeModel[]>(
@@ -438,6 +449,7 @@ public class SwingLiveTests
                 Timeout
             );
 
+            // The title is unique, so no other window can match.
             if (windows.Any(i => i.Text == title))
             {
                 return;

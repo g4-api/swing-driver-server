@@ -36,6 +36,7 @@ final class Channel {
         ExecutorService workers = Executors.newCachedThreadPool(work -> {
             Thread thread = new Thread(work, "g4-swing-agent-worker");
             thread.setDaemon(true);
+
             return thread;
         });
 
@@ -57,6 +58,7 @@ final class Channel {
         }
     }
 
+    // The first message proves with the secret that this is the right application, and describes its JVM.
     private Map<String, Object> newHello() {
         Map<String, Object> hello = new LinkedHashMap<>();
         hello.put("token", token);
@@ -68,6 +70,7 @@ final class Channel {
         return hello;
     }
 
+    // Answers one request. Every failure becomes an answer too, so the driver never waits in vain.
     private void answer(Writer writer, String line) {
         Map<String, Object> response = new LinkedHashMap<>();
 
@@ -89,6 +92,7 @@ final class Channel {
         }
     }
 
+    // The driver translates the code, and the message is for people.
     private static Map<String, Object> newError(String code, String message) {
         Map<String, Object> error = new LinkedHashMap<>();
         error.put("code", code);

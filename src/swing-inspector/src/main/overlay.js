@@ -15,6 +15,7 @@ const { convertToDesktop } = require('./desktop-map');
  * frame, because an inspection of another computer needs none.
  */
 class Overlay {
+    /** Starts without windows. */
     constructor() {
         this.windows = new Map();
     }

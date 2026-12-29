@@ -36,7 +36,7 @@ const SHORTCUTS = {
     'Control+Shift+F7': 'firstChild',
     'Control+Shift+F8': 'nextSibling',
     'Control+Shift+F9': 'lastChild',
-    'Shift+F5': 'togglePause'
+    'Shift+F5': 'switchPause'
 };
 
 /**

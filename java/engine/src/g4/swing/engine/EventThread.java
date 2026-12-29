@@ -11,6 +11,7 @@ import java.util.concurrent.TimeoutException;
  * Runs work on the event dispatch thread, the only thread that may touch Swing controls.
  */
 final class EventThread {
+    // Holds only static members, so nobody creates one.
     private EventThread() {
     }
 
@@ -23,7 +24,7 @@ final class EventThread {
             return task.get(timeout, TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
             // Work that still waits in the queue is dropped, so it cannot run after the driver gave up on it.
-            // Work that already runs is not interrupted, because an interrupt could break the application.
+            // Work that already runs is not interrupted, because an interrupt can break the application.
             task.cancel(false);
             throw new EngineException(EngineException.TIMEOUT,
                 "The application did not answer within " + timeout + " ms. Its event thread is busy.");

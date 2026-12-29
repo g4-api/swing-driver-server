@@ -36,35 +36,6 @@ const imagesPath = process.env.SWING_INSPECTOR_IMAGES || path.join(repositoryPat
 const profilePath = fs.mkdtempSync(path.join(os.tmpdir(), 'swing-inspector-test-'));
 
 /**
- * Runs the steps and ends the program with their result.
- *
- * @returns {Promise<void>} Completes just before the program ends.
- */
-async function invokeTest() {
-    const simulator = newSimulator();
-    let exitCode = 0;
-    let window = null;
-
-    try {
-        await app.whenReady();
-        window = await waitFor('the window', async () => BrowserWindow.getAllWindows()[0]);
-        window.webContents.on('console-message', (event) => console.log(`page: ${event.message}`));
-        await invokeSteps(newPage(window));
-        console.log('All steps passed.');
-    } catch (error) {
-        console.error(error);
-        await saveImage(window, 'failure').catch(() => undefined);
-        exitCode = 1;
-    } finally {
-        simulator.kill();
-
-        // Close as a person does, so the test also proves that the driver ends with the window.
-        app.once('will-quit', () => app.exit(exitCode));
-        window?.close();
-    }
-}
-
-/**
  * Uses the inspector as a person does.
  *
  * @param {object} page - The helper for the page.
@@ -131,7 +102,10 @@ async function invokeSteps(page) {
 
     // Walk the tree and resume the live inspection.
     await page.click('#navigate-parent');
-    await page.waitForCondition('the parent', '!document.querySelector("#details-header").textContent.startsWith("JTextField")');
+    await page.waitForCondition(
+        'the parent',
+        '!document.querySelector("#details-header").textContent.startsWith("JTextField")'
+    );
     await page.click('#toggle-pause');
     await page.waitForText('#pause-label', 'Pause');
 
@@ -148,8 +122,37 @@ async function invokeSteps(page) {
 
     // Leave the application, which has to keep running.
     await page.click('#disconnect');
-    await page.waitForText('#status-text', 'Left Inspector window test');
+    await page.waitForText('#status-text', `Left ${SIMULATOR_ENTRY}`);
     await page.waitForText('#tree-hint', 'Choose a running Swing application');
+}
+
+/**
+ * Runs the steps and ends the program with their result.
+ *
+ * @returns {Promise<void>} Completes just before the program ends.
+ */
+async function invokeTest() {
+    const simulator = newSimulator();
+    let exitCode = 0;
+    let window = null;
+
+    try {
+        await app.whenReady();
+        window = await waitFor('the window', async () => BrowserWindow.getAllWindows()[0]);
+        window.webContents.on('console-message', (event) => console.log(`page: ${event.message}`));
+        await invokeSteps(newPage(window));
+        console.log('All steps passed.');
+    } catch (error) {
+        console.error(error);
+        await saveImage(window, 'failure').catch(() => undefined);
+        exitCode = 1;
+    } finally {
+        simulator.kill();
+
+        // Close as a person does, so the test also proves that the driver ends with the window.
+        app.once('will-quit', () => app.exit(exitCode));
+        window?.close();
+    }
 }
 
 /**
@@ -247,7 +250,9 @@ function newSimulator() {
  * @returns {Promise<void>} Completes when the file was written.
  */
 async function saveImage(window, name) {
-    const image = await window.webContents.capturePage();
+    // A page that is still being drawn has no picture for a moment, so ask again instead of failing the test.
+    const image = await waitFor(`the picture '${name}'`, () => window.webContents.capturePage().catch(() => null));
+
     fs.mkdirSync(imagesPath, { recursive: true });
     fs.writeFileSync(path.join(imagesPath, `${name}.png`), image.toPNG());
 }

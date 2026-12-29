@@ -152,6 +152,7 @@ final class ComponentReader {
             : read(item, registry.getReference(component), getPath(component));
     }
 
+    // Reads a control with its items first and then the controls inside it.
     private Map<String, Object> readBranch(Component component, String path) {
         Map<String, Object> node = read(component, path);
 
@@ -181,6 +182,7 @@ final class ComponentReader {
         return node;
     }
 
+    // Reads an item with the items inside it, such as the nodes of a folder.
     private Map<String, Object> readBranch(Item item, String ownerReference, String ownerPath) {
         Map<String, Object> node = read(item, ownerReference, ownerPath);
         List<Object> children = new ArrayList<>();
@@ -196,6 +198,7 @@ final class ComponentReader {
         return node;
     }
 
+    // Describes an item in the same form as a control, so locators treat both alike.
     private static Map<String, Object> read(Item item, String ownerReference, String ownerPath) {
         Map<String, Object> node = new LinkedHashMap<>();
         node.put("ref", ownerReference + Items.SEPARATOR + item.getKey());
@@ -219,7 +222,9 @@ final class ComponentReader {
         return node;
     }
 
+    // Describes a control. A value that it does not have is left out.
     private Map<String, Object> read(Component component, String path) {
+        // These facts belong to every control.
         Map<String, Object> node = new LinkedHashMap<>();
         node.put("ref", registry.getReference(component));
         node.put("id", path);
@@ -232,6 +237,7 @@ final class ComponentReader {
         node.put("enabled", component.isEnabled());
         node.put("focused", component == KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner());
 
+        // These states exist only for some types, so a locator can test whether they are there.
         if (component instanceof AbstractButton) {
             node.put("selected", ((AbstractButton) component).isSelected());
         }
@@ -270,6 +276,7 @@ final class ComponentReader {
             if (sibling == component) {
                 break;
             }
+
             if (getType(sibling).equals(type)) {
                 position++;
             }
@@ -280,7 +287,7 @@ final class ComponentReader {
 
     /** The class of Swing or AWT behind the control, so {@code class SaveButton extends JButton} is a JButton. */
     static String getType(Component component) {
-        // The icon of a minimized internal frame is a nested class, which the rule below would skip.
+        // The icon of a minimized internal frame is a nested class, which the rule below skips.
         if (component instanceof JInternalFrame.JDesktopIcon) {
             return "JDesktopIcon";
         }
@@ -309,9 +316,11 @@ final class ComponentReader {
         if (component instanceof JSlider) {
             return String.valueOf(((JSlider) component).getValue());
         }
+
         if (component instanceof JProgressBar) {
             return String.valueOf(((JProgressBar) component).getValue());
         }
+
         if (component instanceof JScrollBar) {
             return String.valueOf(((JScrollBar) component).getValue());
         }
@@ -325,6 +334,7 @@ final class ComponentReader {
             || component instanceof TextField && ((TextField) component).echoCharIsSet();
     }
 
+    // Returns the text a person sees, and never the one of a password field.
     static String getText(Component component) {
         if (isSecret(component)) {
             return null;
@@ -333,12 +343,15 @@ final class ComponentReader {
         if (component instanceof JLabel) {
             return ((JLabel) component).getText();
         }
+
         if (component instanceof AbstractButton) {
             return ((AbstractButton) component).getText();
         }
+
         if (component instanceof JTextComponent) {
             return ((JTextComponent) component).getText();
         }
+
         if (component instanceof JComboBox) {
             JComboBox<?> combo = (JComboBox<?>) component;
 
@@ -349,24 +362,31 @@ final class ComponentReader {
 
             return combo.getSelectedItem() == null ? null : combo.getSelectedItem().toString();
         }
+
         if (component instanceof Frame) {
             return ((Frame) component).getTitle();
         }
+
         if (component instanceof Dialog) {
             return ((Dialog) component).getTitle();
         }
+
         if (ComponentTree.getInternalFrame(component) != null) {
             return ComponentTree.getInternalFrame(component).getTitle();
         }
+
         if (component instanceof Label) {
             return ((Label) component).getText();
         }
+
         if (component instanceof Button) {
             return ((Button) component).getLabel();
         }
+
         if (component instanceof Checkbox) {
             return ((Checkbox) component).getLabel();
         }
+
         if (component instanceof TextComponent) {
             return ((TextComponent) component).getText();
         }
@@ -374,6 +394,7 @@ final class ComponentReader {
         return null;
     }
 
+    // Leaves out what is missing and shortens what is very long, so one control cannot fill the answer.
     private static void put(Map<String, Object> node, String name, String value) {
         if (value != null) {
             node.put(name, value.length() > MAXIMUM_TEXT ? value.substring(0, MAXIMUM_TEXT) : value);

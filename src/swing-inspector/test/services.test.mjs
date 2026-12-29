@@ -42,7 +42,8 @@ test('arguments with a quote in the wrong place are refused', () => {
 
 test('a page source becomes a tree with readable values', () => {
     const page = new PageSource(
-        '<?xml version="1.0"?><Application><JFrame id="/a" text="A &amp; B &#x41;&#10;"><JLabel id="/a/b" text=\'"x"\' />'
+        '<?xml version="1.0"?><Application><JFrame id="/a" text="A &amp; B &#x41;&#10;">'
+        + '<JLabel id="/a/b" text=\'"x"\' />'
         + '</JFrame></Application>',
         0
     );
@@ -191,7 +192,10 @@ test('live inspection searches only the newest place and reports each control on
 test('live inspection stops while it is paused and survives a failed search', async () => {
     const errors = [];
     const hits = [];
-    const live = new LiveInspector({ onError: (error) => errors.push(error.message), onHit: (hit) => hits.push(hit.id) });
+    const live = new LiveInspector({
+        onError: (error) => errors.push(error.message),
+        onHit: (hit) => hits.push(hit.id)
+    });
 
     await live.update('1', async () => {
         throw new Error('busy');

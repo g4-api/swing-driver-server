@@ -111,11 +111,13 @@ export function splitArguments(line) {
     let isStarted = false;
     let isQuoted = false;
 
+    // Go through the line once and remember whether the place is inside quotes.
     for (let index = 0; index < line.length; index++) {
         const character = line[index];
         const isDoubled = isQuoted && character === '"' && line[index + 1] === '"';
         const isSeparator = !isQuoted && character.trim() === '';
 
+        // Two quotes inside quotes stand for one, and a single one opens or closes them.
         if (isDoubled) {
             item += character;
             index++;

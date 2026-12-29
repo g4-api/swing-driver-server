@@ -55,7 +55,7 @@ export function renameCapabilitySet(sets, name, newName) {
         throw new Error(`Another set has the name '${newName.trim()}'.`);
     }
 
-    return sortSets(sets.map((set) => set === renamed
+    return getSortedSets(sets.map((set) => set === renamed
         ? { ...set, name: newName.trim() }
         : set));
 }
@@ -70,10 +70,10 @@ export function renameCapabilitySet(sets, name, newName) {
 export function setCapabilitySet(sets, set) {
     const remaining = removeCapabilitySet(sets, set.name);
 
-    return sortSets([...remaining, { ...set, name: set.name.trim() }]);
+    return getSortedSets([...remaining, { ...set, name: set.name.trim() }]);
 }
 
 /** Orders the sets by name, which is the order of the list on the page. */
-function sortSets(sets) {
+function getSortedSets(sets) {
     return [...sets].sort((first, second) => first.name.localeCompare(second.name));
 }

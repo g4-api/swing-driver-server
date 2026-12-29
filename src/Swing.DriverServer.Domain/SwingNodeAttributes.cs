@@ -65,6 +65,7 @@ public static class SwingNodeAttributes
             ("height", ConvertToText(node.Height))
         ];
 
+        // Leave out what the control does not have, so its attribute does not exist.
         return attributes.Where(i => i.Value is not null);
     }
 

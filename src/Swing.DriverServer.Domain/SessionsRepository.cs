@@ -51,6 +51,7 @@ public sealed class SessionsRepository(
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
+        // End every session, so no application that the driver started outlives it.
         foreach (var id in Sessions)
         {
             await RemoveSessionAsync(id).ConfigureAwait(false);
@@ -65,6 +66,7 @@ public sealed class SessionsRepository(
     /// <exception cref="SwingDriverException">No such session is open.</exception>
     public SwingSession GetSession(string id)
     {
+        // Report a session that does not exist with the error that makes clients start a new one.
         if (id is not null && _sessions.TryGetValue(id, out var session))
         {
             return session;
@@ -96,6 +98,8 @@ public sealed class SessionsRepository(
 
         var watch = Stopwatch.StartNew();
         var timeout = TimeSpan.FromMilliseconds(options.StartTimeout ?? settings.StartTimeoutMilliseconds);
+
+        // Start the application or attach to it; the check above made sure that exactly one is asked for.
         var application = options.Attach is null
             ? await host.StartApplicationAsync(
                 options,
@@ -110,6 +114,7 @@ public sealed class SessionsRepository(
         var commandTimeout = TimeSpan.FromMilliseconds(settings.CommandTimeoutMilliseconds);
         var session = new SwingSession(application, options, commandTimeout);
 
+        // End the application again when it never opens a window.
         try
         {
             // Wait for a window, so the first locator of a client does not search an application without one.
@@ -146,6 +151,7 @@ public sealed class SessionsRepository(
             session = GetSession(id);
         }
 
+        // Close the connection, and the application too when this session started it.
         await session.DisposeAsync().ConfigureAwait(false);
     }
 
@@ -155,6 +161,7 @@ public sealed class SessionsRepository(
         var isLaunch = !string.IsNullOrWhiteSpace(options.App) || options.JavaArguments is { Length: > 0 };
         var isAttach = options.Attach is not null;
 
+        // Both or none of the two leaves open which application is meant.
         if (isLaunch == isAttach)
         {
             var message = isLaunch
@@ -167,6 +174,7 @@ public sealed class SessionsRepository(
             );
         }
 
+        // A limit of zero fails every start, which is never what the client wants.
         if (options.StartTimeout is <= 0)
         {
             const string message = "The startTimeout must be a positive number of milliseconds.";
@@ -185,6 +193,7 @@ public sealed class SessionsRepository(
         var firstMatch = model?.Capabilities?.FirstMatch?.FirstOrDefault();
         var element = FindOptions(alwaysMatch) ?? FindOptions(firstMatch);
 
+        // Say which capability is missing, because nothing can start without it.
         if (element is null)
         {
             const string message = "The capabilities contain no swing:options.";
@@ -195,6 +204,7 @@ public sealed class SessionsRepository(
             );
         }
 
+        // Read strictly, so a misspelled option is refused instead of ignored.
         try
         {
             return element.Value.Deserialize<SwingOptionsModel>(JsonOptions);
@@ -213,6 +223,7 @@ public sealed class SessionsRepository(
     // Finds the capability in one group; a null value counts as not set.
     private static JsonElement? FindOptions(Dictionary<string, JsonElement> capabilities)
     {
+        // A missing capability is no error here, because another set can still have it.
         if (capabilities is null || !capabilities.TryGetValue(
             SwingOptionsModel.CapabilityName,
             out var element
@@ -221,6 +232,7 @@ public sealed class SessionsRepository(
             return null;
         }
 
+        // An explicit null means the same as no capability.
         return element.ValueKind == JsonValueKind.Null
             ? null
             : element;
@@ -235,6 +247,7 @@ public sealed class SessionsRepository(
     {
         var watch = Stopwatch.StartNew();
 
+        // Look again and again, because Java does not tell when the first window opens.
         while (true)
         {
             var windows = await session
@@ -245,11 +258,13 @@ public sealed class SessionsRepository(
                 )
                 .ConfigureAwait(false);
 
+            // The first visible window becomes the current one.
             if (windows.Length > 0)
             {
                 return windows[0].Reference;
             }
 
+            // Stop at the limit with a reason that tells a missing window from a failed start.
             if (watch.Elapsed > timeout)
             {
                 throw new SwingDriverException(
@@ -259,6 +274,7 @@ public sealed class SessionsRepository(
                 );
             }
 
+            // Rest between two looks, so the start of the application is not slowed down.
             await Task.Delay(WindowPollInterval, cancellationToken).ConfigureAwait(false);
         }
     }

@@ -157,6 +157,8 @@ public class SwingAgentTests
     private static async Task<TcpClient> ConnectAsync(int port, string token)
     {
         var client = new TcpClient();
+
+        // Connect as the agent does and greet with the secret.
         await client.ConnectAsync(IPAddress.Loopback, port);
         await WriteAsync(
             client,
@@ -178,6 +180,8 @@ public class SwingAgentTests
         using var listener = new SwingAgentListener();
         var (port, token) = ReadConnectionFile(listener.ConnectionFile);
         var connection = listener.ConnectAgentAsync(CancellationToken.None);
+
+        // Connect a stand-in for the application, so the test controls every answer.
         var application = await ConnectAsync(port, token);
 
         return (application, await connection.WaitAsync(Timeout));

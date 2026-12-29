@@ -30,9 +30,11 @@ public final class Main {
     /** The control after it was taken off the screen. */
     private static WeakReference<JButton> removed;
 
+    // Holds only static members, so nobody creates one.
     private Main() {
     }
 
+    // Opens the window and then obeys the commands that the test writes to the input.
     public static void main(String[] arguments) throws Exception {
         String title = arguments.length > 0 ? arguments[0] : "Fixture";
         SwingUtilities.invokeAndWait(() -> temporary = show(title));
@@ -51,6 +53,7 @@ public final class Main {
         watchdog.start();
 
         BufferedReader reader = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
+
         for (String line = reader.readLine(); line != null; line = reader.readLine()) {
             String command = line;
             // The event thread cannot read this command itself, because it is the one that waits for it.
@@ -73,17 +76,20 @@ public final class Main {
                 System.gc();
             }
             System.out.println(removed.get() == null ? "done collected" : "done alive");
+
             return;
         } else if (command.equals("busy")) {
             // Answer first: the test needs to know that the event thread is about to be blocked.
             System.out.println("done busy");
             RELEASE.acquireUninterruptibly();
+
             return;
         }
 
         System.out.println("done " + command);
     }
 
+    // Creates the window with the controls that the tests use.
     private static JButton show(String title) {
         JFrame frame = new JFrame(title);
         frame.setAutoRequestFocus(false);

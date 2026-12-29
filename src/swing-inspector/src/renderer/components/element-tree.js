@@ -95,17 +95,20 @@ export class ElementTree {
         const row = newElement('div', 'element-tree__row');
         const toggle = newElement('span', 'element-tree__toggle');
 
+        // Tell the level and the role, which the indentation and screen readers use.
         row.dataset.id = summary.id;
         row.style.setProperty('--element-tree-level', `${level}`);
         row.setAttribute('aria-level', `${level + 1}`);
         row.setAttribute('role', 'treeitem');
 
+        // Only a control with children gets an arrow, so the user sees where the tree goes on.
         if (summary.isContainer) {
             row.setAttribute('aria-expanded', `${isExpanded}`);
             toggle.classList.toggle('element-tree__toggle--expanded', isExpanded);
             toggle.append(newIcon('play'));
         }
 
+        // Show the type first, because it is the only text that every control has.
         row.append(toggle, newElement('span', 'element-tree__type', summary.type));
 
         if (summary.name !== '') {
@@ -139,12 +142,14 @@ export class ElementTree {
 
     /** Moves the selection with the keys that every tree uses. */
     onKeyDown(event) {
+        // Start at the first row when nothing is selected, and ignore the keys in an empty tree.
         const row = this.getSelectedRow() ?? this.host.firstElementChild;
 
         if (row === null) {
             return;
         }
 
+        // Left closes a branch or goes to its parent, and right opens it, as in the file explorer.
         const id = row.dataset.id;
         const isExpanded = row.getAttribute('aria-expanded') === 'true';
         const isClosed = row.getAttribute('aria-expanded') === 'false';
@@ -156,6 +161,8 @@ export class ElementTree {
             ArrowRight: () => isClosed && this.setExpanded(id, true),
             ArrowUp: () => row.previousElementSibling && this.onSelected(row.previousElementSibling.dataset.id)
         };
+
+        // Leave every other key to the page.
         const command = commands[event.key];
 
         if (command === undefined) {
@@ -172,6 +179,7 @@ export class ElementTree {
         const level = Number(row.getAttribute('aria-level'));
         let parent = row.previousElementSibling;
 
+        // The rows are flat, so the parent is the nearest row above with a lower level.
         while (parent !== null && Number(parent.getAttribute('aria-level')) >= level) {
             parent = parent.previousElementSibling;
         }

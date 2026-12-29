@@ -95,6 +95,8 @@ public class SwingAgentSettings
         // A JDK 8 keeps the attach interface in tools.jar; later versions have it in a module.
         var classPath = GetRequiredFile(AgentDirectory, AttachFileName);
         var toolsPath = Path.Combine(runtimePath, "lib", "tools.jar");
+
+        // Java 8 keeps the attach classes in a file of their own, and newer versions have them built in.
         if (File.Exists(toolsPath))
         {
             classPath = $"{classPath}{Path.PathSeparator}{Path.GetFullPath(toolsPath)}";
@@ -118,6 +120,7 @@ public class SwingAgentSettings
     {
         var path = Path.GetFullPath(Path.Combine(directory, fileName));
 
+        // Name the script that creates the file, because only a build from source can miss it.
         if (!File.Exists(path))
         {
             var message = $"The file '{path}' is missing. Build the agent with scripts/Build-SwingAgent.ps1.";

@@ -43,6 +43,8 @@ public class SwingDriverLiveTests
             $"--SwingAgent:AttachRuntimeX86={settings.AttachRuntimeX86}"
         ];
         _application = SwingDriverHost.NewApplication(arguments, url: "http://127.0.0.1:0");
+
+        // Start on a free port, so the tests never meet a driver that already runs.
         await _application.StartAsync(context.CancellationToken);
         _client = new HttpClient { BaseAddress = new Uri(_application.Urls.Single()) };
     }
@@ -78,6 +80,8 @@ public class SwingDriverLiveTests
             javaPath = JavaTestEnvironment.GetJavaPath(version)
         };
         var capabilities = NewCapabilities(options);
+
+        // Act: create the session.
         var created = await SendAsync(HttpMethod.Post, "/wd/hub/session", capabilities);
         var session = $"/session/{created.GetProperty("sessionId").GetString()}";
         var facts = created.GetProperty("capabilities").GetProperty("swing:application");
@@ -166,8 +170,10 @@ public class SwingDriverLiveTests
         await SendAsync(HttpMethod.Post, $"{session}/window", new { handle = title });
         Assert.AreEqual("Closed", await ReadAsync($"{status}/text"));
 
-        // Act: end the session.
+        // Act: remember the process, which has to end with the session.
         var processId = facts.GetProperty("processId").GetInt32();
+
+        // Act: end the session.
         await SendAsync(HttpMethod.Delete, session);
 
         // Assert: the application and the session are gone.
@@ -294,6 +300,7 @@ public class SwingDriverLiveTests
         HttpMethod method = null
     )
     {
+        // Read the answer without checking the status, because the caller expects a failure.
         using var request = new HttpRequestMessage(method ?? HttpMethod.Post, path);
         using var response = await _client.SendAsync(request, TestContext.CancellationToken);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.CancellationToken);
@@ -328,9 +335,13 @@ public class SwingDriverLiveTests
         request.Content = body is null
             ? null
             : JsonContent.Create(body);
+
+        // Send the request and keep its text, which explains a failure.
         using var response = await _client.SendAsync(request, TestContext.CancellationToken);
         var text = await response.Content.ReadAsStringAsync(TestContext.CancellationToken);
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode, $"{method} {path}: {text}");
+
+        // Copy the value, because the document is released with this method.
         using var document = JsonDocument.Parse(text);
 
         return document.RootElement.GetProperty("value").Clone();

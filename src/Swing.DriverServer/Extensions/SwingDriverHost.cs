@@ -71,6 +71,7 @@ public static class SwingDriverHost
     {
         ArgumentNullException.ThrowIfNull(argument: lifetime);
 
+        // Wait for the owner, and stop waiting when the driver ends first.
         try
         {
             using var process = Process.GetProcessById(processId);

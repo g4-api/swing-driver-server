@@ -57,6 +57,7 @@ function splitTokens(text) {
             continue;
         }
 
+        // A comma outside quotes ends the value.
         if (character === ',') {
             tokens.push(current);
             current = { text: '', isQuoted: false };

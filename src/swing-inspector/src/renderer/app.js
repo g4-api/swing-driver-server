@@ -55,11 +55,11 @@ function connectCommands() {
     const commands = {
         'create-session': () => dialog.open(),
         disconnect: () => inspector.disconnect(),
-        'inspect-application': () => inspector.inspectApplication(Number(getElement('application').value)),
-        'refresh-applications': () => inspector.refreshApplications(),
-        'refresh-screen': () => inspector.refreshScreen(),
-        'refresh-tree': () => inspector.refreshSource(),
-        'toggle-pause': () => inspector.togglePause()
+        'inspect-application': () => inspector.connectApplication(Number(getElement('application').value)),
+        'refresh-applications': () => inspector.updateApplications(),
+        'refresh-screen': () => inspector.updateScreen(),
+        'refresh-tree': () => inspector.updateSource(),
+        'toggle-pause': () => inspector.switchPause()
     };
 
     for (const [id, command] of Object.entries(commands)) {
@@ -67,7 +67,7 @@ function connectCommands() {
     }
 
     for (const button of document.querySelectorAll('[data-direction]')) {
-        button.addEventListener('click', () => inspector.navigate(button.dataset.direction));
+        button.addEventListener('click', () => inspector.moveSelection(button.dataset.direction));
     }
 
     getElement('follow-focus').addEventListener('change', (event) => inspector.setFollowFocus(event.target.checked));
@@ -80,9 +80,9 @@ function connectCommands() {
         (event) => inspector.selectSource(inspector.state.sources[Number(event.target.value)])
     );
 
-    bridge.onShortcut((command) => command === 'togglePause'
-        ? inspector.togglePause()
-        : inspector.navigate(command));
+    bridge.onShortcut((command) => command === 'switchPause'
+        ? inspector.switchPause()
+        : inspector.moveSelection(command));
 
     // The window waits for this answer, so the applications of the sessions do not stay open.
     bridge.onClosing(async () => {
@@ -210,4 +210,4 @@ connectSplitter({
 });
 onStateChanged('all');
 startCursorLoop();
-inspector.refreshApplications();
+inspector.updateApplications();

@@ -59,6 +59,7 @@ internal sealed class SwingAgentListener : IDisposable
             options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
         }
 
+        // Give the agent the port and the secret that proves it belongs to this driver.
         using var writer = new StreamWriter(ConnectionFile, options);
         writer.Write($"port={port}\ntoken={_token}\n");
     }
@@ -79,6 +80,7 @@ internal sealed class SwingAgentListener : IDisposable
     /// <returns>The connected agent, which the caller owns.</returns>
     public async Task<SwingAgent> ConnectAgentAsync(CancellationToken cancellationToken)
     {
+        // Keep listening until the right agent comes, because any program of this computer can connect.
         while (true)
         {
             var client = await _listener.AcceptTcpClientAsync(cancellationToken).ConfigureAwait(false);
@@ -88,6 +90,7 @@ internal sealed class SwingAgentListener : IDisposable
                 cancellationToken
             ).ConfigureAwait(false);
 
+            // The first caller that knows the secret is the agent; everybody else was already turned away.
             if (agent is not null)
             {
                 return agent;
@@ -112,13 +115,17 @@ internal sealed class SwingAgentListener : IDisposable
         CancellationToken cancellationToken
     )
     {
+        // Limit the wait for the first line, so a silent stranger cannot block the real agent.
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(HandshakeTimeout);
 
+        // Close the connection on every way out that does not return an agent.
         try
         {
             client.NoDelay = true;
             var reader = new StreamReader(client.GetStream(), Encoding.UTF8);
+
+            // Read the greeting, which carries the secret and the facts about the JVM.
             var line = await reader.ReadLineAsync(timeout.Token).ConfigureAwait(false);
             using var document = JsonDocument.Parse(line ?? string.Empty);
             var hello = document.RootElement;
@@ -128,6 +135,7 @@ internal sealed class SwingAgentListener : IDisposable
             var expected = Encoding.UTF8.GetBytes(token);
             var isTrusted = CryptographicOperations.FixedTimeEquals(actual, expected);
 
+            // Only the right secret turns the connection into an agent.
             return isTrusted
                 ? new SwingAgent(client, reader, hello)
                 : null;

@@ -19,6 +19,7 @@ public final class Simulator {
     private boolean isOffscreen;
     private int seconds;
 
+    // Only main creates one.
     private Simulator() {
     }
 
@@ -41,6 +42,7 @@ public final class Simulator {
         SwingUtilities.invokeLater(simulator::open);
     }
 
+    // Reads the options, and ends with the usage for a wrong one.
     private void read(List<String> arguments) {
         for (int i = 0; i < arguments.size(); i++) {
             String name = arguments.get(i);
@@ -49,11 +51,13 @@ public final class Simulator {
                 isOffscreen = true;
                 continue;
             }
+
             if (i + 1 == arguments.size()) {
                 throw new IllegalArgumentException("The option '" + name + "' is unknown or has no value.");
             }
 
             String value = arguments.get(++i);
+
             switch (name) {
                 case "--screen":
                     if (!MainWindow.SCREENS.contains(value)) {
@@ -76,6 +80,7 @@ public final class Simulator {
         }
     }
 
+    // Sets the look first, because it only reaches the controls that are created after it.
     private void open() {
         try {
             applyLook();
@@ -94,6 +99,7 @@ public final class Simulator {
         new MainWindow(title, isOffscreen).open(screen);
     }
 
+    // Sets the chosen look, which changes how the controls are built inside.
     private void applyLook() throws ReflectiveOperationException, javax.swing.UnsupportedLookAndFeelException {
         switch (look) {
             case "g4":

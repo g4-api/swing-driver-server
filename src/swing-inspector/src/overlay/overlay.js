@@ -16,6 +16,7 @@ function showFrames(frames) {
     };
     const elements = [];
 
+    // Draw every frame that is at least partly on this display; the other displays draw the rest.
     for (const { isMatch, label, rectangle } of frames) {
         const place = newFrame(view, rectangle);
 
@@ -23,12 +24,14 @@ function showFrames(frames) {
             continue;
         }
 
+        // The colors tell the matches of a locator from the selected control.
         const suffix = isMatch
             ? '--match'
             : '--selection';
         const frame = newElement('div', `overlay__frame overlay__frame${suffix}`);
         const tag = newElement('div', `overlay__tag overlay__tag${suffix}`, label);
 
+        // Only the script knows the place, so it is the one style that is not in the stylesheet.
         Object.assign(frame.style, {
             height: `${place.height}px`,
             left: `${place.left}px`,
@@ -39,6 +42,7 @@ function showFrames(frames) {
         elements.push(frame, tag);
     }
 
+    // Replace all frames at once, so an old one never stays beside a new one.
     document.body.replaceChildren(...elements);
 
     // Move a label back that would leave the display on the right. Its width is known only now.
