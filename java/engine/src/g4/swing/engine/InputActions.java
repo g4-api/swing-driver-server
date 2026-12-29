@@ -34,6 +34,9 @@ final class InputActions {
 
     private static final int WHEEL_LINES = 3;
 
+    /** The longest wait in milliseconds for a window that is just getting the focus. */
+    private static final long FOCUS_WAIT = 1000;
+
     private final ComponentRegistry registry;
     private final Set<Integer> pressedButtons = new LinkedHashSet<>();
     private final Set<Character> pressedKeys = new LinkedHashSet<>();
@@ -106,7 +109,7 @@ final class InputActions {
                 getRobot().keyRelease(getCode(key));
                 pressedKeys.remove(key);
             } else {
-                releaseKey(key);
+                releaseKey(key, timeout);
             }
         }
 
@@ -148,7 +151,7 @@ final class InputActions {
                 pressKey(((String) step.get("key")).charAt(0), timeout);
                 break;
             case "keyUp":
-                releaseKey(((String) step.get("key")).charAt(0));
+                releaseKey(((String) step.get("key")).charAt(0), timeout);
                 break;
             default:
                 throw new EngineException(EngineException.INVALID, "The step '" + type + "' is unknown.");
@@ -275,41 +278,43 @@ final class InputActions {
         }, timeout);
         pressedKeys.add(key);
         int modifiers = getModifiers();
-        Window target = window;
+        Component target = findFocusOwner(window, timeout);
 
         if (KeyMap.getModifier(key) != 0) {
             EventThread.post(() -> sendModifier(target, KeyEvent.KEY_PRESSED, key, modifiers));
         } else {
-            EventThread.post(() -> ComponentActions.pressDown(getFocusOwner(target), key, modifiers));
+            EventThread.post(() -> ComponentActions.pressDown(target, key, modifiers));
         }
     }
 
     // Releases a key that is down, and ignores any other.
-    private void releaseKey(char key) {
+    private void releaseKey(char key, long timeout) throws Exception {
         if (!pressedKeys.remove(key)) {
             return;
         }
 
         int modifiers = getModifiers();
-        Window target = window;
+        Component target = findFocusOwner(window, timeout);
 
         if (KeyMap.getModifier(key) != 0) {
             EventThread.post(() -> sendModifier(target, KeyEvent.KEY_RELEASED, key, modifiers));
         } else {
-            EventThread.post(() -> ComponentActions.pressUp(getFocusOwner(target), key, modifiers));
+            EventThread.post(() -> ComponentActions.pressUp(target, key, modifiers));
         }
     }
 
     // Sends Shift, Control, Alt or Meta alone, for controls that watch these keys.
-    private static void sendModifier(Window window, int id, char key, int modifiers) {
-        Component target = getFocusOwner(window);
+    private static void sendModifier(Component target, int id, char key, int modifiers) {
         target.dispatchEvent(new KeyEvent(target, id, System.currentTimeMillis(), modifiers,
             KeyMap.getModifierCode(key), KeyEvent.CHAR_UNDEFINED));
     }
 
-    /** The control that has the focus inside the window, also while another application has the keyboard. */
-    private static Component getFocusOwner(Window window) {
-        Component owner = window.getMostRecentFocusOwner();
+    /**
+     * The control that has the focus inside the window, also while another application has the keyboard. While a window
+     * is getting the focus Java names no control for a moment, and a key that goes to the window instead is lost.
+     */
+    private static Component findFocusOwner(Window window, long timeout) throws Exception {
+        Component owner = Wait.until(() -> EventThread.call(window::getMostRecentFocusOwner, timeout), FOCUS_WAIT);
 
         return owner == null ? window : owner;
     }

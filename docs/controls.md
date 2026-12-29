@@ -78,3 +78,5 @@ An application without the focus behaves a little differently, because Swing its
 1. A field that checks or stores its text when it loses the focus does so only when the focus really moves.
 2. An open context menu closes when another window comes to the front. Use the `contextmenu` route, which needs one
    request.
+3. Keys of the `actions` route go to the field with the focus. When another application takes the focus right after a
+   click, Java can give it back to the previous field. The `value` route types into its element in any case.

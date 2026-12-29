@@ -720,6 +720,8 @@ public class SwingSimulatorTests
         );
     }
 
+    // Runs alone: Java gives the focus back to the previous field when another application takes it during the test.
+    [DoNotParallelize]
     [TestMethod(DisplayName = "Verify a double click, a right click, a drag, the wheel and keys, and that a wrong action sends nothing.")]
     #region *** Data Set ***
     [DataRow("8-x64")]
