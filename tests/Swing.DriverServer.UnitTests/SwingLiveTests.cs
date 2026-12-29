@@ -63,7 +63,7 @@ public class SwingLiveTests
             );
             Assert.AreEqual("3.0.13.0", jemmyVersion);
 
-            // Act: block the event thread longer than the request may take.
+            // Act: block the event thread until the test releases it.
             await fixture.SendAsync("busy", answer: "done busy");
             var busy = await Assert.ThrowsExactlyAsync<SwingDriverException>(
                 () => InvokeAsync<SwingNodeModel[]>(
@@ -78,6 +78,7 @@ public class SwingLiveTests
             Assert.AreEqual(SwingErrorKinds.ApplicationBusy, busy.ErrorKind);
             var answer = await InvokeAsync<string>(agent, SwingAgentMethods.Ping, null, Timeout);
             Assert.AreEqual("pong", answer);
+            await fixture.SendAsync("free", answer: "done free");
             var tree = await InvokeAsync<SwingNodeModel[]>(
                 agent,
                 SwingAgentMethods.GetTree,
@@ -127,6 +128,7 @@ public class SwingLiveTests
         [
             "fixture started",
             "done busy",
+            "done free",
             "done remove",
             "done collected"
         ];
@@ -137,9 +139,10 @@ public class SwingLiveTests
     [TestMethod(DisplayName = "Verify that a missing 32-bit runtime is named before the application is touched.")]
     public async Task ConnectApplicationMissingRuntimeTest()
     {
-        // Arrange: open a 32-bit application and configure no runtime for it.
+        // Arrange: open a 32-bit application and name a runtime folder that does not exist.
         using var fixture = await FixtureProcess.StartAsync(JavaTestEnvironment.GetJavaPath("8-x86"));
-        var settings = new SwingAgentSettings { AgentDirectory = JavaTestEnvironment.AgentDirectory };
+        var settings = JavaTestEnvironment.NewSettings();
+        settings.AttachRuntimeX86 = Path.Combine(JavaTestEnvironment.AgentDirectory, "missing");
         var host = new SwingApplicationHost(settings);
 
         // Act: attach to it.

@@ -7,6 +7,7 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.Semaphore;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
@@ -20,6 +21,9 @@ import javax.swing.SwingUtilities;
  * leaves nothing behind.
  */
 public final class Main {
+    /** Holds the event thread from the "busy" command until the "free" command. */
+    private static final Semaphore RELEASE = new Semaphore(0);
+
     /** The control that the "remove" command takes off the screen. */
     private static JButton temporary;
 
@@ -49,6 +53,10 @@ public final class Main {
         BufferedReader reader = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
         for (String line = reader.readLine(); line != null; line = reader.readLine()) {
             String command = line;
+            // The event thread cannot read this command itself, because it is the one that waits for it.
+            if (command.equals("free")) {
+                RELEASE.release();
+            }
             SwingUtilities.invokeLater(() -> run(command));
         }
     }
@@ -69,11 +77,7 @@ public final class Main {
         } else if (command.equals("busy")) {
             // Answer first: the test needs to know that the event thread is about to be blocked.
             System.out.println("done busy");
-            try {
-                Thread.sleep(2500);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
+            RELEASE.acquireUninterruptibly();
             return;
         }
 
