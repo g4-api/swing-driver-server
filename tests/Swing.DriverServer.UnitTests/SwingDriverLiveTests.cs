@@ -75,6 +75,7 @@ public class SwingDriverLiveTests
         {
             app = JavaTestEnvironment.FixturePath,
             arguments,
+            javaArguments = JavaTestEnvironment.MemoryArguments,
             javaPath = JavaTestEnvironment.GetJavaPath(version)
         };
         var capabilities = NewCapabilities(options);

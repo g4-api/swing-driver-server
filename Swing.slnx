@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Swing.DriverServer.Agents/Swing.DriverServer.Agents.csproj" />
+    <Project Path="src/Swing.DriverServer.Domain/Swing.DriverServer.Domain.csproj" />
+    <Project Path="src/Swing.DriverServer.Inspector/Swing.DriverServer.Inspector.csproj" />
+    <Project Path="src/Swing.DriverServer.Models/Swing.DriverServer.Models.csproj" />
+    <Project Path="src/Swing.DriverServer/Swing.DriverServer.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Swing.DriverServer.UnitTests/Swing.DriverServer.UnitTests.csproj" />
+  </Folder>
+</Solution>

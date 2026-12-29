@@ -315,6 +315,7 @@ public class InspectorLiveTests
         {
             App = JavaTestEnvironment.SimulatorPath,
             Arguments = NewArguments(screen),
+            JavaArguments = JavaTestEnvironment.MemoryArguments,
             JavaPath = JavaTestEnvironment.GetJavaPath("25-x64")
         };
         var capabilities = new JsonObject
@@ -351,6 +352,12 @@ public class InspectorLiveTests
             CreateNoWindow = true,
             UseShellExecute = false
         };
+
+        foreach (var argument in JavaTestEnvironment.MemoryArguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
         startInfo.ArgumentList.Add("-jar");
         startInfo.ArgumentList.Add(JavaTestEnvironment.SimulatorPath);
 

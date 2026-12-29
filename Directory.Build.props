@@ -1,0 +1,14 @@
+<Project>
+
+	<PropertyGroup>
+		<!-- Assembly; a project that needs Windows overrides the framework. -->
+		<TargetFramework>net10.0</TargetFramework>
+		<AssemblyVersion>10.0.0.0</AssemblyVersion>
+		<FileVersion>10.0.0.0</FileVersion>
+		<IsPackable>false</IsPackable>
+		<CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+		<SatelliteResourceLanguages>en-US</SatelliteResourceLanguages>
+		<LangVersion>latest</LangVersion>
+	</PropertyGroup>
+
+</Project>

@@ -2,11 +2,8 @@
 
 	<PropertyGroup>
 		<TargetFramework>net10.0-windows</TargetFramework>
-		<IsPackable>false</IsPackable>
 		<IsTestProject>true</IsTestProject>
 		<UseWPF>true</UseWPF>
-		<LangVersion>latest</LangVersion>
-		<CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
 	</PropertyGroup>
 
 	<ItemGroup>
@@ -17,9 +14,9 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\Swing.DriverServer.Agents\Swing.DriverServer.Agents.csproj" />
-		<ProjectReference Include="..\Swing.DriverServer.Inspector\Swing.DriverServer.Inspector.csproj" />
-		<ProjectReference Include="..\Swing.DriverServer\Swing.DriverServer.csproj" />
+		<ProjectReference Include="..\..\src\Swing.DriverServer.Agents\Swing.DriverServer.Agents.csproj" />
+		<ProjectReference Include="..\..\src\Swing.DriverServer.Inspector\Swing.DriverServer.Inspector.csproj" />
+		<ProjectReference Include="..\..\src\Swing.DriverServer\Swing.DriverServer.csproj" />
 	</ItemGroup>
 
 </Project>

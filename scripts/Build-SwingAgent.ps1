@@ -13,16 +13,25 @@
 .PARAMETER JdkPath
     The 64-bit JDK that compiles; version 17 or newer. Defaults to the JAVA_HOME environment variable.
 
+.PARAMETER JdkPathX86
+    A 32-bit JDK; version 9 or newer. It gives the attach helper a second runtime, which attaches to 32-bit
+    applications. Without it the driver needs a configured 32-bit runtime for them.
+
 .PARAMETER Force
-    Builds Jemmy and the runtime again, also when they are up to date.
+    Builds Jemmy and the runtimes again, also when they are up to date.
 
 .PARAMETER SkipRuntime
-    Leaves out the Java runtime of the attach helper. The driver then needs a configured runtime to attach.
+    Leaves out the Java runtimes of the attach helper. The driver then needs a configured runtime to attach.
 
 .EXAMPLE
     .\scripts\Build-SwingAgent.ps1 -JdkPath 'C:\jdk-25'
 
-    Builds everything with the given JDK.
+    Builds everything with the given JDK, without a runtime for 32-bit applications.
+
+.EXAMPLE
+    .\scripts\Build-SwingAgent.ps1 -JdkPath 'C:\jdk-25' -JdkPathX86 'C:\jdk-17-x86'
+
+    Builds everything, as a release does.
 
 .INPUTS
     None. The script does not read pipeline input.
@@ -39,6 +48,10 @@ param(
     [Parameter()]
     [ValidateNotNullOrEmpty()]
     [string]$JdkPath,
+
+    [Parameter()]
+    [ValidateNotNullOrEmpty()]
+    [string]$JdkPathX86,
 
     [Parameter()]
     [switch]$Force,
@@ -362,12 +375,22 @@ $simulatorParameters = @{
 }
 New-JavaArchive @simulatorParameters
 
-# Only two modules are needed to attach, which keeps the runtime small.
-$runtimePath = Join-Path -Path $agentPath -ChildPath 'attach-x64'
-$isRuntimeCurrent = -not $Force -and (Test-Path -LiteralPath (Join-Path -Path $runtimePath -ChildPath 'release'))
-if (-not $SkipRuntime -and -not $isRuntimeCurrent) {
+# Attaching needs a runtime of the same bitness as the application, so each JDK gives one.
+$runtimes = @(@{ Folder = 'attach-x64'; JdkPath = $JdkPath })
+if (-not [string]::IsNullOrEmpty($JdkPathX86)) {
+    $runtimes += @{ Folder = 'attach-x86'; JdkPath = $JdkPathX86 }
+}
+
+foreach ($runtime in $runtimes) {
+    $runtimePath = Join-Path -Path $agentPath -ChildPath $runtime.Folder
+    $isRuntimeCurrent = -not $Force -and (Test-Path -LiteralPath (Join-Path -Path $runtimePath -ChildPath 'release'))
+    if ($SkipRuntime -or $isRuntimeCurrent) {
+        continue
+    }
+
+    # Only two modules are needed to attach, which keeps the runtime small.
     Remove-BuildDirectory -Path $runtimePath
-    Invoke-NativeTool -Path (Join-Path -Path $JdkPath -ChildPath 'bin\jlink.exe') -ArgumentList @(
+    Invoke-NativeTool -Path (Join-Path -Path $runtime.JdkPath -ChildPath 'bin\jlink.exe') -ArgumentList @(
         '--add-modules', 'java.base,jdk.attach', '--strip-debug', '--no-header-files', '--no-man-pages',
         '--output', $runtimePath
     )

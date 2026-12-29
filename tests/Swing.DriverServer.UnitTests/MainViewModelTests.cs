@@ -210,6 +210,7 @@ public class MainViewModelTests
     {
         string[] arguments =
         [
+            .. JavaTestEnvironment.MemoryArguments,
             "-jar",
             JavaTestEnvironment.SimulatorPath,
             "--screen",

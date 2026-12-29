@@ -68,7 +68,7 @@ JDK each in `8-x64`, `8-x86`, `11-x64`, `17-x64`, `21-x64` and `25-x64`. A failu
 
 ```powershell
 $env:SWING_DRIVER_JDKS = 'C:\jdks'
-dotnet test .\src\Swing.DriverServer.UnitTests --filter TestCategory=SwingLive
+dotnet test .\tests\Swing.DriverServer.UnitTests --filter TestCategory=SwingLive
 ```
 
 One test moves the real mouse. It runs only when `SWING_DRIVER_REAL_INPUT` is `true`.

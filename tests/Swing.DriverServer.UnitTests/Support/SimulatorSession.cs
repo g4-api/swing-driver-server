@@ -75,6 +75,7 @@ internal sealed class SimulatorSession : IAsyncDisposable
         {
             App = JavaTestEnvironment.SimulatorPath,
             Arguments = [.. arguments],
+            JavaArguments = JavaTestEnvironment.MemoryArguments,
             JavaPath = JavaTestEnvironment.GetJavaPath(version),
             RealInput = isRealInput
         };

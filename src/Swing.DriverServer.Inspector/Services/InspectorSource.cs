@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -586,19 +587,20 @@ public sealed class InspectorSource(
     // Returns the page source, and reads it again when it is older than the caller accepts.
     private async Task<PageSource> GetPageAsync(TimeSpan age)
     {
-        var requested = Environment.TickCount64;
+        // Use the precise clock: the coarse one can give a page read before the request the same time as the request.
+        var requested = Stopwatch.GetTimestamp();
         await _lock.WaitAsync().ConfigureAwait(false);
 
         try
         {
             // Another caller may have read it while this one waited.
-            if (_page is not null && _page.Time >= requested - (long)age.TotalMilliseconds)
+            if (_page is not null && Stopwatch.GetElapsedTime(_page.Time, requested) <= age)
             {
                 return _page;
             }
 
             // Take the time and the windows first, so a change during the reading makes the page old and not new.
-            var time = Environment.TickCount64;
+            var time = Stopwatch.GetTimestamp();
             var windows = Features.HasDesktopOverlay
                 ? getWindows(ProcessId)
                 : [];
@@ -687,7 +689,7 @@ public sealed class InspectorSource(
         // The application itself.
         public XElement Root { get; } = root;
 
-        // The moment before the reading started, in milliseconds.
+        // The moment before the reading started, as a timestamp of the stopwatch.
         public long Time { get; } = time;
 
         // Finds a control by its path; null when there is none.

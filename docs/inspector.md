@@ -15,7 +15,8 @@ It works in two ways:
    runs as administrator, start the inspector as administrator too.
 3. The inspector loads an agent into the application only after you press **Inspect**. Listing the applications
    changes nothing in them. The agent stays in the application until the application ends.
-4. A 32-bit application needs a 32-bit Java in `SwingAgent` in `appsettings.json`.
+4. The releases can also inspect 32-bit applications. Your own build needs `-JdkPathX86`, or a 32-bit Java in
+   `SwingAgent:AttachRuntimeX86` in `appsettings.json`.
 
 ## Start
 

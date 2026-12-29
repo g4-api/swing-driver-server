@@ -82,6 +82,12 @@ internal sealed class FixtureProcess : IDisposable
     {
         var title = NewTitle();
         var startInfo = new ProcessStartInfo(javaPath);
+
+        foreach (var argument in JavaTestEnvironment.MemoryArguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
         startInfo.ArgumentList.Add("-jar");
         startInfo.ArgumentList.Add(JavaTestEnvironment.FixturePath);
         startInfo.ArgumentList.Add(title);

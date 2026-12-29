@@ -37,6 +37,19 @@ internal static class JavaTestEnvironment
     );
 
     /// <summary>
+    /// Gets the options that limit the memory of a test application.
+    /// </summary>
+    /// <remarks>
+    /// Java reserves 1/64 of the machine's memory at the start by default, so the applications of parallel tests can
+    /// use up the memory and end before they run.
+    /// </remarks>
+    public static string[] MemoryArguments =>
+    [
+        "-Xms16m",
+        "-Xmx256m"
+    ];
+
+    /// <summary>
     /// Gets the jar of the simulator.
     /// </summary>
     public static string SimulatorPath => Path.Combine(
@@ -72,18 +85,27 @@ internal static class JavaTestEnvironment
     }
 
     /// <summary>
-    /// Creates settings for the built agent. The JDK 8 attaches to 32-bit applications.
+    /// Creates settings for the built agent.
     /// </summary>
+    /// <remarks>
+    /// The 32-bit JDK 8 attaches to 32-bit applications when the build has no 32-bit runtime of its own.
+    /// </remarks>
     /// <returns>The settings.</returns>
     public static SwingAgentSettings NewSettings()
     {
+        // Prefer the runtime that ships with the driver, so the tests cover it whenever it was built.
+        var hasRuntimeX86 = Directory.Exists(Path.Combine(AgentDirectory, "attach-x86"));
+        var runtimePathX86 = Path.Combine(
+            Environment.GetEnvironmentVariable(JavaVariable) ?? string.Empty,
+            "8-x86"
+        );
+
         return new SwingAgentSettings
         {
             AgentDirectory = AgentDirectory,
-            AttachRuntimeX86 = Path.Combine(
-                Environment.GetEnvironmentVariable(JavaVariable) ?? string.Empty,
-                "8-x86"
-            )
+            AttachRuntimeX86 = hasRuntimeX86
+                ? null
+                : runtimePathX86
         };
     }
 

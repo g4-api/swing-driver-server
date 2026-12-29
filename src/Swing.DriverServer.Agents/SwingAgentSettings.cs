@@ -96,8 +96,11 @@ public class SwingAgentSettings
             classPath = $"{classPath};{Path.GetFullPath(toolsPath)}";
         }
 
+        // Java reserves a part of the whole memory by default, which a program this small never needs.
         string[] arguments =
         [
+            "-Xms8m",
+            "-Xmx64m",
             "-cp",
             classPath,
             "g4.swing.attach.AttachMain"

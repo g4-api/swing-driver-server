@@ -192,6 +192,7 @@ public class SwingLiveTests
         {
             App = JavaTestEnvironment.FixturePath,
             Arguments = [title],
+            JavaArguments = JavaTestEnvironment.MemoryArguments,
             JavaPath = JavaTestEnvironment.GetJavaPath(version)
         };
 
@@ -269,10 +270,11 @@ public class SwingLiveTests
             }
 
             var title = FixtureProcess.NewTitle();
+            var memory = string.Join(' ', JavaTestEnvironment.MemoryArguments);
             var launcherPath = Path.Combine(directory.FullName, "launcher.cmd");
             await File.WriteAllTextAsync(
                 launcherPath,
-                contents: $"@\"{javaPath}\" -jar \"{JavaTestEnvironment.FixturePath}\" \"{title}\"\r\n",
+                contents: $"@\"{javaPath}\" {memory} -jar \"{JavaTestEnvironment.FixturePath}\" \"{title}\"\r\n",
                 TestContext.CancellationToken
             );
             var host = new SwingApplicationHost(new SwingAgentSettings { AgentDirectory = directory.FullName });
@@ -310,6 +312,7 @@ public class SwingLiveTests
         {
             App = JavaTestEnvironment.FixturePath,
             Arguments = [title],
+            JavaArguments = JavaTestEnvironment.MemoryArguments,
             JavaPath = JavaTestEnvironment.GetJavaPath(version)
         };
         var agentPath = JavaTestEnvironment.NewSettings().GetAgentPath();
