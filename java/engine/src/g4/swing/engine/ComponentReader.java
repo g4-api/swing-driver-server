@@ -15,6 +15,7 @@ import java.awt.TextComponent;
 import java.awt.TextField;
 import java.awt.Window;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -68,6 +69,65 @@ final class ComponentReader {
         }
 
         return nodes;
+    }
+
+    /**
+     * Reads a control with its locators and the controls around it, as a recorded step holds them. Returns null when no
+     * window of the application is there.
+     *
+     * @param point the place on the screen, or null for the mouse
+     * @param isFocused whether to take the control with the focus instead
+     */
+    Map<String, Object> describe(Point point, boolean isFocused) {
+        Component component = null;
+        Item item = null;
+
+        if (isFocused) {
+            component = findFocusOwner();
+        } else {
+            for (Window window : point == null ? ComponentTree.getWindows() : getWindowsAt(point)) {
+                // The window system answers for the mouse, so a window of another program in front counts.
+                Point inside = point == null
+                    ? window.getMousePosition(true)
+                    : new Point(point.x - window.getX(), point.y - window.getY());
+
+                if (inside != null) {
+                    Component deepest = SwingUtilities.getDeepestComponentAt(window, inside.x, inside.y);
+                    component = deepest == null ? window : deepest;
+                    item = Items.getItemAt(component, SwingUtilities.convertPoint(window, inside, component));
+                    break;
+                }
+            }
+        }
+
+        if (component == null) {
+            return null;
+        }
+
+        Map<String, Object> description = new LinkedHashMap<>();
+        description.put("locators", Locators.get(component, item));
+        description.put("nodes", readChain(component, item));
+
+        return description;
+    }
+
+    // The window in front at a place, in the form of a list, which is empty beside all windows.
+    private static List<Window> getWindowsAt(Point point) {
+        Window window = ComponentTree.getWindowAt(point, null);
+
+        return window == null ? Collections.emptyList() : Collections.singletonList(window);
+    }
+
+    // Java names no owner while another application has the keyboard, so ask the newest window for its last one.
+    private static Component findFocusOwner() {
+        Component owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+        List<Window> windows = ComponentTree.getWindows();
+
+        for (int i = windows.size() - 1; i >= 0 && owner == null; i--) {
+            owner = windows.get(i).getMostRecentFocusOwner();
+        }
+
+        return owner;
     }
 
     /** Reads the deepest control or item at a place of the screen, or returns null when there is none. */

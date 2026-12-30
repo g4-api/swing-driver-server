@@ -123,12 +123,16 @@ final class Recorder implements AWTEventListener {
         this.receiver = receiver;
     }
 
-    /** Starts to listen. A second call changes nothing. */
+    /** Starts to listen. While it already listens, the call only sends the step that still waits. */
     void start() {
-        if (!isRecording) {
-            isRecording = true;
-            Toolkit.getDefaultToolkit().addAWTEventListener(this, EVENTS);
+        if (isRecording) {
+            run(() -> settle(null));
+
+            return;
         }
+
+        isRecording = true;
+        Toolkit.getDefaultToolkit().addAWTEventListener(this, EVENTS);
     }
 
     /** Sends the step that still waits and leaves the application without a trace. */

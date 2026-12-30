@@ -74,15 +74,40 @@ internal sealed class StepRecorder : IAsyncDisposable
     }
 
     /// <summary>
+    /// Returns every step until now and goes on recording.
+    /// </summary>
+    /// <returns>The steps.</returns>
+    public async Task<SwingStepModel[]> GetStepsAsync()
+    {
+        // Starting again delivers what still waits, such as the text of a field that the user has not left.
+        await SetRecordingAsync(isEnabled: true);
+
+        return [.. _steps];
+    }
+
+    /// <summary>
+    /// Describes a control without recording anything.
+    /// </summary>
+    /// <param name="parameters">The place, or the wish for the control with the focus.</param>
+    /// <returns>The description, or null beside all windows.</returns>
+    public Task<SwingStepModel> GetDescriptionAsync(object parameters)
+    {
+        return _application.Agent.InvokeAsync<SwingStepModel>(
+            SwingAgentMethods.Describe,
+            parameters,
+            Timeout,
+            CancellationToken.None
+        );
+    }
+
+    /// <summary>
     /// Stops the recording and returns every step.
     /// </summary>
     /// <returns>The steps.</returns>
     public async Task<SwingStepModel[]> StopAsync()
     {
+        // Every step arrives before the answer, so no wait is needed.
         await SetRecordingAsync(isEnabled: false);
-
-        // The steps travel on their own thread, so one can arrive just after the answer.
-        await Task.Delay(millisecondsDelay: 300);
 
         return [.. _steps];
     }

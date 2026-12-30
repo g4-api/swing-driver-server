@@ -141,6 +141,13 @@ final class Commands {
                     getNumber(parameters, "wait"), timeout);
 
                 return null;
+            case "describe":
+                boolean isFocused = Boolean.TRUE.equals(parameters.get("focused"));
+                Point point = parameters.get("x") == null
+                    ? null
+                    : new Point(getNumber(parameters, "x"), getNumber(parameters, "y"));
+
+                return EventThread.call(() -> reader.describe(point, isFocused), timeout);
             case "record":
                 boolean isRecording = Boolean.TRUE.equals(parameters.get("enabled"));
 

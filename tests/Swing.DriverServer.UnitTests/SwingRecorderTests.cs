@@ -411,6 +411,49 @@ public class SwingRecorderTests
         Assert.AreEqual("SendKeyboardKey //JTree[@name='plain'] {\"key\":\"Enter\"}", steps[3]);
     }
 
+    [TestMethod(DisplayName = "Verify that a flush delivers the open text, and that a control is described at a place and by the focus.")]
+    #region *** Data Set ***
+    [DataRow("8-x64")]
+    [DataRow("25-x64")]
+    #endregion
+    public async Task FlushTest(string version)
+    {
+        // Arrange: open the screen, record it and write into a field without leaving it.
+        await using var session = await SimulatorSession.StartAsync(_client, version, screen: "logon");
+        await using var recorder = await StepRecorder.StartAsync(session.ProcessId);
+        const string field = "//JTextField[@name='user']";
+        await session.InvokeMouseAsync(field);
+        await session.SendTextAsync("anna");
+
+        // Act: ask for the steps in the middle, and go on.
+        var before = await recorder.GetStepsAsync();
+        await session.SendTextAsync("s");
+        var after = await recorder.StopAsync();
+
+        // Assert: both texts are complete, so a replay of the last one gives the right field.
+        Assert.HasCount(1, before);
+        Assert.HasCount(2, after);
+        Assert.AreEqual("annas", after[1].Value["text"].GetString());
+        Assert.IsTrue(after[1].Value["clear"].GetBoolean());
+
+        // Act: describe the field by its place, by the focus and beside the window.
+        var bounds = await session.GetAsync($"/element/{await session.FindAsync(field)}/rect");
+        var place = new
+        {
+            x = bounds.GetProperty("x").GetInt32() + 5,
+            y = bounds.GetProperty("y").GetInt32() + 5
+        };
+        var atPlace = await recorder.GetDescriptionAsync(place);
+        var focused = await recorder.GetDescriptionAsync(new { focused = true });
+        var beside = await recorder.GetDescriptionAsync(new { x = 90000, y = 90000 });
+
+        // Assert: the description is the one of a step.
+        Assert.AreEqual(field, atPlace.Locators[0]);
+        Assert.AreEqual("JFrame", atPlace.Nodes[0].Type);
+        Assert.AreEqual(field, focused.Locators[0]);
+        Assert.IsNull(beside);
+    }
+
     // Compares every step, so a missing one fails as well as one that is recorded twice.
     private static void AssertSteps(IEnumerable<SwingStepModel> steps, params string[] expected)
     {

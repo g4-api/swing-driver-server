@@ -52,6 +52,12 @@ public static class SwingAgentMethods
     public const string Collapse = "collapse";
 
     /// <summary>
+    /// Describes a control the way a recorded step does: with its locators and the controls around it. Takes <c>x</c>
+    /// and <c>y</c>, or <c>focused</c>, or nothing for the control under the mouse. Returns nothing beside all windows.
+    /// </summary>
+    public const string Describe = "describe";
+
+    /// <summary>
     /// Opens a node of a tree. Takes <c>ref</c> and <c>wait</c>.
     /// </summary>
     public const string Expand = "expand";
@@ -133,7 +139,8 @@ public static class SwingAgentMethods
 
     /// <summary>
     /// Starts or stops the recording of what the user does. Takes <c>enabled</c>. The steps arrive as
-    /// <see cref="ISwingAgent.StepRecorded"/>.
+    /// <see cref="ISwingAgent.StepRecorded"/>, and every step until now arrives before this call returns. Starting
+    /// again while a recording runs only delivers what still waits.
     /// </summary>
     public const string Record = "record";
 
