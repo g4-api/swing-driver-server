@@ -89,7 +89,7 @@ final class ComponentReader {
                 // The window system answers for the mouse, so a window of another program in front counts.
                 Point inside = point == null
                     ? window.getMousePosition(true)
-                    : new Point(point.x - window.getX(), point.y - window.getY());
+                    : getInside(window, point);
 
                 if (inside != null) {
                     Component deepest = SwingUtilities.getDeepestComponentAt(window, inside.x, inside.y);
@@ -109,6 +109,13 @@ final class ComponentReader {
         description.put("nodes", readChain(component, item));
 
         return description;
+    }
+
+    // Turns a place on the screen into one inside the window.
+    private static Point getInside(Window window, Point point) {
+        Point location = ComponentTree.getScreenLocation(window);
+
+        return new Point(point.x - location.x, point.y - location.y);
     }
 
     // The window in front at a place, in the form of a list, which is empty beside all windows.
@@ -139,7 +146,7 @@ final class ComponentReader {
 
         return window == null
             ? null
-            : readElementAt(window, new Point(point.x - window.getX(), point.y - window.getY()));
+            : readElementAt(window, getInside(window, point));
     }
 
     /**
