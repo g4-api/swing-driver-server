@@ -26,7 +26,12 @@ public class SwingRecorderTests
     private static HttpClient _client;
 
     // The kinds of a click in the order of the test.
-    private static readonly string[] ClickSteps = ["InvokeClick", "InvokeDoubleClick", "InvokeContextClick"];
+    private static readonly string[] ClickSteps =
+    [
+        "InvokeClick",
+        "InvokeDoubleClick",
+        "InvokeContextClick"
+    ];
 
     /// <summary>
     /// Gets or sets the context that carries the cancellation of the run.
@@ -306,10 +311,30 @@ public class SwingRecorderTests
         // Act: drag, which no action of a flow repeats yet.
         var origin = SimulatorSession.NewOrigin(await session.FindAsync(locator));
         await session.SendPointerAsync(
-            new { type = "pointerMove", origin, x = 0, y = 0 },
-            new { type = "pointerDown", button = 0 },
-            new { type = "pointerMove", origin = "pointer", x = 60, y = 0 },
-            new { type = "pointerUp", button = 0 }
+            new
+            {
+                type = "pointerMove",
+                origin,
+                x = 0,
+                y = 0
+            },
+            new
+            {
+                type = "pointerDown",
+                button = 0
+            },
+            new
+            {
+                type = "pointerMove",
+                origin = "pointer",
+                x = 60,
+                y = 0
+            },
+            new
+            {
+                type = "pointerUp",
+                button = 0
+            }
         );
 
         // Assert: every click is one step.
@@ -461,7 +486,11 @@ public class SwingRecorderTests
         };
         var atPlace = await recorder.GetDescriptionAsync(place);
         var focused = await recorder.GetDescriptionAsync(new { focused = true });
-        var beside = await recorder.GetDescriptionAsync(new { x = 90000, y = 90000 });
+        var beside = await recorder.GetDescriptionAsync(new
+        {
+            x = 90000,
+            y = 90000
+        });
 
         // Assert: the description is the one of a step.
         Assert.AreEqual(field, atPlace.Locators[0]);
@@ -497,11 +526,25 @@ public class SwingRecorderTests
         // Act: Java lets a pressed button act when it loses the focus, and then nothing happens at the release. A
         // window in the background has no focus to lose, and there the button acts at the release as usual.
         await session.SendPointerAsync(
-            new { type = "pointerMove", origin, x = 0, y = 0 },
-            new { type = "pointerDown", button = 0 }
+            new
+            {
+                type = "pointerMove",
+                origin,
+                x = 0,
+                y = 0
+            },
+            new
+            {
+                type = "pointerDown",
+                button = 0
+            }
         );
         await session.SendRequestAsync($"/swing/element/{field}/call", focus);
-        await session.SendPointerAsync(new { type = "pointerUp", button = 0 });
+        await session.SendPointerAsync(new
+        {
+            type = "pointerUp",
+            button = 0
+        });
 
         // Assert: the button acted, and the recording has it once.
         Assert.StartsWith("Saved", await session.GetStatusAsync());

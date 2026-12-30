@@ -227,13 +227,30 @@ internal sealed class SimulatorSession : IAsyncDisposable
     public async Task InvokeMouseAsync(string xpath, int button, int count)
     {
         var origin = NewOrigin(await FindAsync(xpath));
-        List<object> actions = [new { type = "pointerMove", origin, x = 0, y = 0 }];
+        var move = new
+        {
+            type = "pointerMove",
+            origin,
+            x = 0,
+            y = 0
+        };
+        var press = new
+        {
+            type = "pointerDown",
+            button
+        };
+        var release = new
+        {
+            type = "pointerUp",
+            button
+        };
+        List<object> actions = [move];
 
         // Press again for every further click, because Java counts the presses.
         for (var i = 0; i < count; i++)
         {
-            actions.Add(new { type = "pointerDown", button });
-            actions.Add(new { type = "pointerUp", button });
+            actions.Add(press);
+            actions.Add(release);
         }
 
         await SendPointerAsync([.. actions]);
@@ -248,8 +265,16 @@ internal sealed class SimulatorSession : IAsyncDisposable
     {
         var actions = text.SelectMany(i => new object[]
         {
-            new { type = "keyDown", value = i.ToString() },
-            new { type = "keyUp", value = i.ToString() }
+            new
+            {
+                type = "keyDown",
+                value = i.ToString()
+            },
+            new
+            {
+                type = "keyUp",
+                value = i.ToString()
+            }
         });
 
         return SendKeyActionsAsync([.. actions]);
@@ -263,17 +288,38 @@ internal sealed class SimulatorSession : IAsyncDisposable
     public Task SendShortcutAsync(string key)
     {
         return SendKeyActionsAsync(
-            new { type = "keyDown", value = "\uE009" },
-            new { type = "keyDown", value = key },
-            new { type = "keyUp", value = key },
-            new { type = "keyUp", value = "\uE009" }
+            new
+            {
+                type = "keyDown",
+                value = "\uE009"
+            },
+            new
+            {
+                type = "keyDown",
+                value = key
+            },
+            new
+            {
+                type = "keyUp",
+                value = key
+            },
+            new
+            {
+                type = "keyUp",
+                value = "\uE009"
+            }
         );
     }
 
     // Plays the actions of one keyboard.
     private Task<JsonElement> SendKeyActionsAsync(params object[] actions)
     {
-        var source = new { type = "key", id = "keyboard", actions };
+        var source = new
+        {
+            type = "key",
+            id = "keyboard",
+            actions
+        };
 
         return SendRequestAsync("/actions", new { actions = new[] { source } });
     }
