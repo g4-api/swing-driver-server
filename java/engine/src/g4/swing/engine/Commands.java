@@ -147,7 +147,9 @@ final class Commands {
                     ? null
                     : new Point(getNumber(parameters, "x"), getNumber(parameters, "y"));
 
-                return EventThread.call(() -> reader.describe(point, isFocused), timeout);
+                // While a window is getting the focus Java names no control for a moment. A place needs no wait.
+                return Wait.until(() -> EventThread.call(() -> reader.describe(point, isFocused), timeout),
+                    isFocused ? Wait.FOCUS_WAIT : 0);
             case "record":
                 boolean isRecording = Boolean.TRUE.equals(parameters.get("enabled"));
 

@@ -25,6 +25,14 @@ public class SwingRecorderTests
     // Calls the server.
     private static HttpClient _client;
 
+    // The kinds of a click in the order of the test.
+    private static readonly string[] ClickSteps = ["InvokeClick", "InvokeDoubleClick", "InvokeContextClick"];
+
+    /// <summary>
+    /// Gets or sets the context that carries the cancellation of the run.
+    /// </summary>
+    public TestContext TestContext { get; set; }
+
     [ClassInitialize]
     public static async Task Initialize(TestContext context)
     {
@@ -116,7 +124,8 @@ public class SwingRecorderTests
         await session.InvokeMouseAsync("//JButton[@name='save']");
 
         // Assert: the values are those at the end, and nothing is recorded twice.
-        var order = await session.GetAttributeAsync(await session.FindAsync("//JTextField[@name='order']"), "text");
+        var field = await session.FindAsync("//JTextField[@name='order']");
+        var order = await session.GetAttributeAsync(field, "text");
         var priority = await session.GetValueAsync("//JSlider[@name='priority']");
         Assert.AreNotEqual("1001", order);
         Assert.AreNotEqual("20", priority);
@@ -125,7 +134,7 @@ public class SwingRecorderTests
         var steps = await recorder.StopAsync();
         AssertSteps(
             steps,
-            "SendKeys //JTextField[@name='order'] {\"text\":\"@order\",\"clear\":true}".Replace("@order", order),
+            $"SendKeys //JTextField[@name='order'] {{\"text\":\"{order}\",\"clear\":true}}",
             "InvokeClick //JCheckBox[@name='express']",
             "InvokeClick //JRadioButton[@name='business']",
             $"SetSwingProperty //JSlider[@name='priority'] {{\"name\":\"value\",\"value\":{priority}}}",
@@ -159,7 +168,7 @@ public class SwingRecorderTests
         await session.InvokeMouseAsync("//JMenu[@text='Export']");
 
         // Swing opens a menu inside another one after a short delay.
-        await Task.Delay(millisecondsDelay: 500);
+        await Task.Delay(millisecondsDelay: 500, TestContext.CancellationToken);
         await session.InvokeMouseAsync("//JMenuItem[@text='CSV']");
         Assert.AreEqual("Menu CSV", await session.GetStatusAsync());
 
@@ -200,19 +209,19 @@ public class SwingRecorderTests
 
         // Act: select a cell, wait longer than a double click takes, and edit it with a double click.
         await session.InvokeMouseAsync(cell);
-        await Task.Delay(millisecondsDelay: 700);
+        await Task.Delay(millisecondsDelay: 700, TestContext.CancellationToken);
         await session.InvokeMouseAsync(cell, button: 0, count: 2);
         await session.SendTextAsync("7\uE007");
-        await Task.Delay(millisecondsDelay: 200);
+        await Task.Delay(millisecondsDelay: 200, TestContext.CancellationToken);
 
         // Act: go to another screen through the tree, and choose an entry of the list there.
         await session.InvokeMouseAsync("//JTree[@name='navigation']//Node[@text='lists']");
-        await Task.Delay(millisecondsDelay: 700);
+        await Task.Delay(millisecondsDelay: 700, TestContext.CancellationToken);
         await session.InvokeMouseAsync("//JList[@name='products']/Item[2]");
 
         // Assert: the double click that opened the cell is part of the edit.
         var steps = (await recorder.StopAsync()).Select(StepRecorder.ConvertToText).ToArray();
-        Assert.HasCount(4, steps);
+        Assert.HasCount(4, steps, string.Join(Environment.NewLine, steps));
         Assert.AreEqual(
             "InvokeClick //JTable[@name='orders']/Row[Cell[@column='Order' and @text='1003']]/Cell[@column='Quantity']",
             steps[0]
@@ -290,7 +299,7 @@ public class SwingRecorderTests
 
         // Act: click once, twice and with the right button.
         await session.InvokeMouseAsync(locator);
-        await Task.Delay(millisecondsDelay: 700);
+        await Task.Delay(millisecondsDelay: 700, TestContext.CancellationToken);
         await session.InvokeMouseAsync(locator, button: 0, count: 2);
         await session.InvokeMouseAsync(locator, button: 2, count: 1);
 
@@ -305,10 +314,7 @@ public class SwingRecorderTests
 
         // Assert: every click is one step.
         var steps = await recorder.StopAsync();
-        CollectionAssert.AreEqual(
-            new[] { "InvokeClick", "InvokeDoubleClick", "InvokeContextClick" },
-            steps.Select(i => i.Name).ToArray()
-        );
+        Assert.AreSequenceEqual(ClickSteps, steps.Select(i => i.Name));
     }
 
     [TestMethod(DisplayName = "Verify that a file chooser is one step, and that dialogs and the close button of a window are recorded.")]
@@ -389,7 +395,7 @@ public class SwingRecorderTests
 
         // Act: choose a folder, open it with the arrow key and go to its first node.
         await session.InvokeMouseAsync("//JTree[@name='plain']//Node[@text='Sales']");
-        await Task.Delay(millisecondsDelay: 700);
+        await Task.Delay(millisecondsDelay: 700, TestContext.CancellationToken);
         await session.SendTextAsync("\uE014");
         await session.SendTextAsync("\uE014");
         await session.SendTextAsync("\uE007");
@@ -425,7 +431,11 @@ public class SwingRecorderTests
     public async Task FlushTest(string version)
     {
         // Arrange: open the screen, record it and write into a field without leaving it.
-        await using var session = await SimulatorSession.StartAsync(_client, version, screen: "logon");
+        await using var session = await SimulatorSession.StartAsync(
+            _client,
+            version,
+            screen: "logon"
+        );
         await using var recorder = await StepRecorder.StartAsync(session.ProcessId);
         const string field = "//JTextField[@name='user']";
         await session.InvokeMouseAsync(field);
@@ -458,6 +468,44 @@ public class SwingRecorderTests
         Assert.AreEqual("JFrame", atPlace.Nodes[0].Type);
         Assert.AreEqual(field, focused.Locators[0]);
         Assert.IsNull(beside);
+    }
+
+    [TestMethod(DisplayName = "Verify that a button is one step when the focus moves between the press and the release.")]
+    #region *** Data Set ***
+    [DataRow("8-x64")]
+    [DataRow("8-x86")]
+    [DataRow("11-x64")]
+    [DataRow("17-x64")]
+    [DataRow("21-x64")]
+    [DataRow("25-x64")]
+    #endregion
+    public async Task FocusLossTest(string version)
+    {
+        // Arrange: open the screen, record it and give the button the focus.
+        await using var session = await SimulatorSession.StartAsync(
+            _client,
+            version,
+            screen: "form"
+        );
+        await using var recorder = await StepRecorder.StartAsync(session.ProcessId);
+        var button = await session.FindAsync("//JButton[@name='save']");
+        var field = await session.FindAsync("//JTextField[@name='order']");
+        var origin = SimulatorSession.NewOrigin(button);
+        var focus = new { member = "requestFocusInWindow" };
+        await session.SendRequestAsync($"/swing/element/{button}/call", focus);
+
+        // Act: Java lets a pressed button act when it loses the focus, and then nothing happens at the release. A
+        // window in the background has no focus to lose, and there the button acts at the release as usual.
+        await session.SendPointerAsync(
+            new { type = "pointerMove", origin, x = 0, y = 0 },
+            new { type = "pointerDown", button = 0 }
+        );
+        await session.SendRequestAsync($"/swing/element/{field}/call", focus);
+        await session.SendPointerAsync(new { type = "pointerUp", button = 0 });
+
+        // Assert: the button acted, and the recording has it once.
+        Assert.StartsWith("Saved", await session.GetStatusAsync());
+        AssertSteps(await recorder.StopAsync(), "InvokeClick //JButton[@name='save']");
     }
 
     // Compares every step, so a missing one fails as well as one that is recorded twice.

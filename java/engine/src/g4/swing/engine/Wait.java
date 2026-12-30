@@ -8,6 +8,9 @@ import java.util.concurrent.Callable;
 final class Wait {
     private static final long INTERVAL = 50;
 
+    /** The longest wait in milliseconds for a window that is just getting the focus. */
+    static final long FOCUS_WAIT = 1000;
+
     // Holds only static members, so nobody creates one.
     private Wait() {
     }

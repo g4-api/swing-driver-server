@@ -271,7 +271,7 @@ internal sealed class SimulatorSession : IAsyncDisposable
     }
 
     // Plays the actions of one keyboard.
-    private Task SendKeyActionsAsync(params object[] actions)
+    private Task<JsonElement> SendKeyActionsAsync(params object[] actions)
     {
         var source = new { type = "key", id = "keyboard", actions };
 

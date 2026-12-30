@@ -100,6 +100,9 @@ final class Recorder implements AWTEventListener {
     /** The button that the user holds down with the space key, as it was before. */
     private Step keyPress;
 
+    /** The button that belongs to the key press. */
+    private AbstractButton keyButton;
+
     /** The cell the user touched last, as it was before. */
     private CellState cell;
 
@@ -238,6 +241,34 @@ final class Recorder implements AWTEventListener {
         press = new Press(event, component, item, isSecond
             ? ((Click) pending).step
             : new Step("InvokeClick", "Mouse", component, item));
+
+        if (component instanceof AbstractButton) {
+            watchAction((AbstractButton) component);
+        }
+    }
+
+    /**
+     * Hears a pressed button that acts without a release. Java does that when the button loses the focus, for example
+     * because another window opens at that moment. A dialog of the button can even keep the release away for ever.
+     */
+    private void watchAction(AbstractButton button) {
+        if (watched.contains(button)) {
+            return;
+        }
+
+        // The listener that was added last is called first, before the application opens a dialog.
+        ActionListener listener = e -> run(() -> {
+            if (press != null && press.component == button) {
+                Press current = press;
+                press = null;
+                pend(new Click(current));
+            } else if (keyPress != null && keyButton == button) {
+                releaseSpace();
+            }
+        });
+        watched.add(button);
+        button.addActionListener(listener);
+        cleanups.add(() -> button.removeActionListener(listener));
     }
 
     // Completes the click that the press started.
@@ -652,10 +683,7 @@ final class Recorder implements AWTEventListener {
         if (event.getID() == KeyEvent.KEY_RELEASED) {
             // A button acts when the user releases the space key.
             if (event.getKeyCode() == KeyEvent.VK_SPACE && keyPress != null) {
-                Step step = keyPress;
-                keyPress = null;
-                settle(null);
-                send(step);
+                releaseSpace();
             }
         } else if (event.getID() == KeyEvent.KEY_PRESSED) {
             pressKey(event);
@@ -663,6 +691,13 @@ final class Recorder implements AWTEventListener {
             // Some input methods send the character and no key.
             pressKey(event);
         }
+    }
+
+    private void releaseSpace() {
+        Step step = keyPress;
+        keyPress = null;
+        settle(null);
+        send(step);
     }
 
     private void pressKey(KeyEvent event) {
@@ -694,6 +729,8 @@ final class Recorder implements AWTEventListener {
         } else if (component instanceof AbstractButton && key == KeyEvent.VK_SPACE) {
             settle(null);
             keyPress = new Step("InvokeClick", "Mouse", component, null);
+            keyButton = (AbstractButton) component;
+            watchAction(keyButton);
         } else if (component instanceof JTable && ((JTable) component).isEditing()) {
             // The cell reports its text when the editor closes.
             return;

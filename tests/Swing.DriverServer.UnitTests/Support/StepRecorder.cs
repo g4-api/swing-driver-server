@@ -127,7 +127,7 @@ internal sealed class StepRecorder : IAsyncDisposable
     }
 
     // Starts or stops the recording in the application.
-    private Task SetRecordingAsync(bool isEnabled)
+    private Task<object> SetRecordingAsync(bool isEnabled)
     {
         return _application.Agent.InvokeAsync<object>(
             SwingAgentMethods.Record,

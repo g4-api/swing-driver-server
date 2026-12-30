@@ -42,9 +42,6 @@ final class InputActions {
     /** WebDriver names the keys without a character, such as Tab and Enter, from here on. */
     private static final char FIRST_SPECIAL_KEY = '\uE000';
 
-    /** The longest wait in milliseconds for a window that is just getting the focus. */
-    private static final long FOCUS_WAIT = 1000;
-
     private final ComponentRegistry registry;
     private final Set<Integer> pressedButtons = new LinkedHashSet<>();
     private final Set<Character> pressedKeys = new LinkedHashSet<>();
@@ -66,6 +63,9 @@ final class InputActions {
 
     /** The field that was clicked before the current one. A late request can give the focus back to it. */
     private Component previousTarget;
+
+    /** Whether a key was typed since the click. Until then only a window that still opens can take the focus away. */
+    private boolean isTyping;
     private Robot robot;
 
     InputActions(ComponentRegistry registry) {
@@ -236,6 +236,7 @@ final class InputActions {
                 position.y - sourceLocation.y);
             previousTarget = typingTarget == clicked ? previousTarget : typingTarget;
             typingTarget = takesKeys(clicked) ? clicked : null;
+            isTyping = false;
 
             return null;
         }, timeout);
@@ -327,21 +328,27 @@ final class InputActions {
     }
 
     /**
-     * The control that has the focus inside the window, also while another application has the keyboard. While a window
-     * is getting the focus Java names no control for a moment, and a key that goes to the window instead is lost.
+     * The control that gets a key: the clicked field, or the one with the focus inside the window. That also works while
+     * another application has the keyboard. While a window is getting the focus Java names no control for a moment, and
+     * a key that goes to the window instead is lost.
      */
     private Component findFocusOwner(char key, long timeout) throws Exception {
-        waitForTypingTarget(key, timeout);
-        Component owner = Wait.until(() -> EventThread.call(window::getMostRecentFocusOwner, timeout), FOCUS_WAIT);
+        Component clicked = findTypingTarget(key, timeout);
+
+        if (clicked != null) {
+            return clicked;
+        }
+
+        Component owner = Wait.until(() -> EventThread.call(window::getMostRecentFocusOwner, timeout), Wait.FOCUS_WAIT);
 
         return owner == null ? window : owner;
     }
 
     /**
-     * Waits until the clicked field has the focus. While a window is still opening, Java can first give the focus to
-     * the field of an earlier request, and the keys of a password would land in the field for the user.
+     * The clicked field, or null when the focus decides. While a window is still opening, Java can first give the focus
+     * to its first field or to the field of an earlier click, and the keys of a password would land there.
      */
-    private void waitForTypingTarget(char key, long timeout) throws Exception {
+    private Component findTypingTarget(char key, long timeout) throws Exception {
         Component target = typingTarget;
 
         // Tab, Enter and the other special keys can move the focus themselves, so the click decides nothing after them.
@@ -350,42 +357,64 @@ final class InputActions {
         }
 
         if (target == null) {
-            return;
+            return null;
         }
 
-        if (waitForFocus(target, timeout)) {
-            return;
+        Component owner = waitForFocus(target, timeout);
+
+        // Ask once more when the opening window or the click before this one was served last. An application that checks
+        // a field and sends the user back to it does so again, and then its choice counts.
+        if (owner == null && EventThread.call(() -> isTakenBack(target), timeout)) {
+            previousTarget = null;
+            EventThread.call(target::requestFocusInWindow, timeout);
+            owner = waitForFocus(target, timeout);
         }
 
-        // Ask once more when Java served the click before this one last. An application that checks a field and sends
-        // the user back to it does so again, and then its choice counts.
-        Component previous = previousTarget;
-        previousTarget = null;
-        boolean isAsked = previous != null && EventThread.call(() -> hasFocus(previous)
-            && target.requestFocusInWindow(), timeout);
+        // Without any control that has the focus the click decides, because the key reaches the field anyway.
+        if (owner == null && EventThread.call(() -> getFocusOwner(window) == null && target.isShowing(), timeout)) {
+            owner = target;
+        }
 
         // Otherwise the application moved the focus on purpose, for example to the next field.
-        if (!isAsked || !waitForFocus(target, timeout)) {
+        if (owner == null) {
             typingTarget = null;
         }
+
+        isTyping = true;
+
+        return owner;
     }
 
-    // Tells whether a control gets the focus in time.
-    private static boolean waitForFocus(Component target, long timeout) throws Exception {
-        return Wait.until(() -> EventThread.call(() -> hasFocus(target) ? target : null, timeout), FOCUS_WAIT) != null;
+    // Tells whether the focus went where only a late request sends it, and not where the application wants it.
+    private boolean isTakenBack(Component target) {
+        Component owner = getFocusOwner(window);
+        boolean isPrevious = owner != null && previousTarget != null
+            && SwingUtilities.isDescendingFrom(owner, previousTarget);
+
+        return target.isShowing() && (!isTyping || isPrevious);
     }
 
-    // The editor of a cell is inside its table. A window in the background only remembers who gets the focus next.
-    private static boolean hasFocus(Component target) {
-        Window window = ComponentTree.getWindow(target);
+    // Waits until a control or its editor has the focus, and returns the one that has it.
+    private static Component waitForFocus(Component target, long timeout) throws Exception {
+        return Wait.until(() -> EventThread.call(() -> getFocusInside(target), timeout), Wait.FOCUS_WAIT);
+    }
 
-        if (window == null || !target.isShowing()) {
-            return false;
+    // The editor of a cell is inside its table, and it takes the keys then.
+    private static Component getFocusInside(Component target) {
+        Window targetWindow = ComponentTree.getWindow(target);
+
+        if (targetWindow == null || !target.isShowing()) {
+            return null;
         }
 
-        Component owner = window.isFocused() ? window.getFocusOwner() : window.getMostRecentFocusOwner();
+        Component owner = getFocusOwner(targetWindow);
 
-        return owner != null && SwingUtilities.isDescendingFrom(owner, target);
+        return owner != null && SwingUtilities.isDescendingFrom(owner, target) ? owner : null;
+    }
+
+    // A window in the background only remembers who gets the focus next.
+    private static Component getFocusOwner(Window window) {
+        return window.isFocused() ? window.getFocusOwner() : window.getMostRecentFocusOwner();
     }
 
     // Tells whether a click moves the focus here. A button also takes it, but then often hands it on.
