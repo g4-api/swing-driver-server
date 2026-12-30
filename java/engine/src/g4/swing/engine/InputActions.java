@@ -87,7 +87,7 @@ final class InputActions {
                 playReal(step, current, timeout);
             } else {
                 play(step, current, timeout);
-                EventThread.waitForEvents(timeout);
+                waitForEvents(timeout);
             }
         }
     }
@@ -228,8 +228,16 @@ final class InputActions {
         return component == null ? window : component;
     }
 
+    // Waits for the application. This time is not a pause of the caller, so it does not split a double click.
+    private void waitForEvents(long timeout) throws Exception {
+        long start = System.currentTimeMillis();
+        EventThread.waitForEvents(timeout);
+        clickTime += System.currentTimeMillis() - start;
+    }
+
     // Presses a button and counts quick presses at one place, which makes a double click.
     private void pressButton(int button, long timeout) throws Exception {
+        long now = System.currentTimeMillis();
         EventThread.call(() -> {
             ComponentTree.assertNotBlocked(window);
             Component clicked = SwingUtilities.getDeepestComponentAt(source, position.x - sourceLocation.x,
@@ -241,7 +249,6 @@ final class InputActions {
             return null;
         }, timeout);
 
-        long now = System.currentTimeMillis();
         boolean isRepeated = button == clickButton && position.equals(clickPosition)
             && now - clickTime <= MULTI_CLICK_TIME;
         clickCount = isRepeated ? clickCount + 1 : 1;

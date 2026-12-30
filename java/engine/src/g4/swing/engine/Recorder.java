@@ -70,6 +70,9 @@ final class Recorder implements AWTEventListener {
     /** The time in which a second click makes a double click, when the system names none. */
     private static final int DEFAULT_CLICK_INTERVAL = 500;
 
+    /** The additional time for a second click that a busy application gets late. Any other action ends the wait. */
+    private static final int CLICK_DELAY = 1000;
+
     /** A mouse that moves further than this between down and up drags something. */
     private static final int DRAG_DISTANCE = 5;
 
@@ -1022,7 +1025,8 @@ final class Recorder implements AWTEventListener {
         @Override
         void begin() {
             Object interval = Toolkit.getDefaultToolkit().getDesktopProperty("awt.multiClickInterval");
-            timer = new Timer(interval instanceof Integer ? (Integer) interval : DEFAULT_CLICK_INTERVAL, e -> run(() -> {
+            int wait = (interval instanceof Integer ? (Integer) interval : DEFAULT_CLICK_INTERVAL) + CLICK_DELAY;
+            timer = new Timer(wait, e -> run(() -> {
                 if (pending == this) {
                     settle(null);
                 }
