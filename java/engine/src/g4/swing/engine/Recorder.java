@@ -157,7 +157,8 @@ final class Recorder implements AWTEventListener {
                 record((MouseEvent) event);
             } else if (event instanceof KeyEvent) {
                 record((KeyEvent) event);
-            } else if (event.getID() == FocusEvent.FOCUS_LOST) {
+            } else if (event.getID() == FocusEvent.FOCUS_LOST && !((FocusEvent) event).isTemporary()) {
+                // A user who only looks at another window comes back to the same field and goes on.
                 leave((Component) event.getSource());
             } else if (event.getID() == WindowEvent.WINDOW_CLOSING) {
                 closeWindow((Window) event.getSource());

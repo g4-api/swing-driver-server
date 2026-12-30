@@ -111,15 +111,21 @@ public class SwingRecorderTests
         await session.InvokeMouseAsync("//JRadioButton[@name='business']");
 
         // Act: move the slider with the keyboard, which changes it once per key.
-        await session.InvokeMouseAsync("//JSlider[@name='priority']");
+        var slider = await session.FindAsync("//JSlider[@name='priority']");
+        await session.SendRequestAsync($"/element/{slider}/value", new { text = "\uE014\uE014" });
         await session.InvokeMouseAsync("//JButton[@name='save']");
 
         // Assert: the values are those at the end, and nothing is recorded twice.
+        var order = await session.GetAttributeAsync(await session.FindAsync("//JTextField[@name='order']"), "text");
         var priority = await session.GetValueAsync("//JSlider[@name='priority']");
+        Assert.AreNotEqual("1001", order);
+        Assert.AreNotEqual("20", priority);
+
+        // A click sets the caret at another place on a Mac, so ask the field for its text.
         var steps = await recorder.StopAsync();
         AssertSteps(
             steps,
-            "SendKeys //JTextField[@name='order'] {\"text\":\"10015\",\"clear\":true}",
+            "SendKeys //JTextField[@name='order'] {\"text\":\"@order\",\"clear\":true}".Replace("@order", order),
             "InvokeClick //JCheckBox[@name='express']",
             "InvokeClick //JRadioButton[@name='business']",
             $"SetSwingProperty //JSlider[@name='priority'] {{\"name\":\"value\",\"value\":{priority}}}",
@@ -353,9 +359,9 @@ public class SwingRecorderTests
         // Assert: nothing the user did inside the chooser is a step of its own.
         var steps = await recorder.StopAsync();
         var names = steps.Select(i => i.Name).ToArray();
-        CollectionAssert.AreEqual(
-            new[] { "InvokeClick", "InvokeClick", "InvokeClick", "SelectSwingFiles", "InvokeClick", "InvokeSwingMethod" },
-            names
+        Assert.AreEqual(
+            "InvokeClick InvokeClick InvokeClick SelectSwingFiles InvokeClick InvokeSwingMethod",
+            string.Join(' ', names)
         );
         Assert.AreEqual("//JFileChooser[@name='chooser']", steps[3].Locators[0]);
         Assert.AreEqual(path, steps[3].Value["paths"][0].GetString());
