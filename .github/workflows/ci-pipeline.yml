@@ -267,7 +267,8 @@ jobs:
         $path = Join-Path $env:RUNNER_TEMP 'package-test'
         $source = (Resolve-Path artifacts/nuget).Path
         dotnet new console --output $path --framework net10.0
-        dotnet add $path package G4.Swing.Agents --version $env:buildVersion --source $source --source https://api.nuget.org/v3/index.json
+        $env:RestoreAdditionalProjectSources = $source
+        dotnet add $path package G4.Swing.Agents --version $env:buildVersion --no-restore
         @'
         using Swing.DriverServer.Agents;
         Console.WriteLine(new SwingAgentSettings().GetAgentPath());
