@@ -226,7 +226,8 @@ public class SwingRecorderTests
 
         // Assert: the double click that opened the cell is part of the edit.
         var steps = (await recorder.StopAsync()).Select(StepRecorder.ConvertToText).ToArray();
-        Assert.HasCount(4, steps, string.Join(Environment.NewLine, steps));
+        var text = string.Join(Environment.NewLine, steps);
+        Assert.HasCount(4, steps, text);
         Assert.AreEqual(
             "InvokeClick //JTable[@name='orders']/Row[Cell[@column='Order' and @text='1003']]/Cell[@column='Quantity']",
             steps[0]
@@ -361,7 +362,7 @@ public class SwingRecorderTests
         );
         await using var recorder = await StepRecorder.StartAsync(session.ProcessId);
         var path = Path.Combine(Path.GetTempPath(), $"swing-{Guid.NewGuid():N}.txt");
-        await File.WriteAllTextAsync(path, "x");
+        await File.WriteAllTextAsync(path, "x", TestContext.CancellationToken);
 
         // Remove the file also after a failure.
         try
