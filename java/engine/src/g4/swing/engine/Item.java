@@ -29,6 +29,9 @@ abstract class Item {
     /** The path below the control, such as {@code /Row[3]/Cell[1]}. */
     abstract String getPath();
 
+    /** The position among the items around it, counted from 0. */
+    abstract int getIndex();
+
     /** The text the user sees, or null when it must not leave the application. */
     abstract String getText();
 

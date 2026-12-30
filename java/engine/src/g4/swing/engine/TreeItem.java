@@ -4,6 +4,7 @@ import java.awt.Component;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -70,10 +71,11 @@ final class TreeItem extends Item {
     static TreeItem getNodeAt(JTree tree, Point point) {
         TreePath path = tree.getPathForLocation(point.x, point.y);
 
-        if (path == null) {
-            return null;
-        }
+        return path == null ? null : get(tree, path);
+    }
 
+    /** The node at the end of a path. */
+    static TreeItem get(JTree tree, TreePath path) {
         List<Integer> positions = new ArrayList<>();
 
         for (int i = 1; i < path.getPathCount(); i++) {
@@ -89,6 +91,46 @@ final class TreeItem extends Item {
         positions.forEach(i -> key.append('.').append(i));
 
         return key.toString();
+    }
+
+    @Override
+    int getIndex() {
+        return positions.isEmpty() ? 0 : positions.get(positions.size() - 1);
+    }
+
+    /** The way from the tree to this node by the texts, and by the position where a text repeats. */
+    String getLocator() {
+        TreeItem node = newRoot(tree);
+        StringBuilder locator = new StringBuilder(tree.isRootVisible() ? getStep(node, Arrays.asList(node)) : "");
+
+        for (int position : positions) {
+            List<TreeItem> siblings = new ArrayList<>();
+
+            // Comparing the texts of very many nodes makes the user wait, so use the position there.
+            if (node.getChildCount() > Items.MAXIMUM_ITEMS) {
+                node = node.getChild(position);
+                locator.append("/Node[@index='").append(position).append("']");
+                continue;
+            }
+
+            for (int i = 0; i < node.getChildCount(); i++) {
+                siblings.add(node.getChild(i));
+            }
+
+            node = siblings.get(position);
+            locator.append(getStep(node, siblings));
+        }
+
+        return locator.toString();
+    }
+
+    // Writes one level of the way.
+    private static String getStep(TreeItem node, List<TreeItem> siblings) {
+        String text = node.getText();
+        boolean isUnique = Locators.isUsable(text)
+            && siblings.stream().filter(i -> text.equals(i.getText())).count() == 1;
+
+        return "/Node[" + (isUnique ? "@text=" + Locators.quote(text) : "@index='" + node.getIndex() + "'") + "]";
     }
 
     @Override

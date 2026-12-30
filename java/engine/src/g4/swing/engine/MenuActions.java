@@ -210,7 +210,7 @@ final class MenuActions {
     }
 
     // Finds the open menu that belongs to no menu bar.
-    private static JPopupMenu getContextMenu() {
+    static JPopupMenu getContextMenu() {
         for (MenuElement element : MenuSelectionManager.defaultManager().getSelectedPath()) {
             if (element instanceof JPopupMenu && !(((JPopupMenu) element).getInvoker() instanceof JMenu)) {
                 return (JPopupMenu) element;

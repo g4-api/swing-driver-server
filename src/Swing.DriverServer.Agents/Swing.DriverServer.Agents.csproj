@@ -3,6 +3,24 @@
 	<PropertyGroup>
 		<!-- Assembly -->
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+		<!-- Package; it carries the domain and the models too, because they are of no use alone. -->
+		<IsPackable>true</IsPackable>
+		<PackageId>G4.Swing.Agents</PackageId>
+		<Title>G4.Swing.Agents</Title>
+		<Authors>G4™ API Community</Authors>
+		<Description>Starts or attaches to a Java Swing application, controls it with Jemmy and records what the user does.</Description>
+		<PackageTags>Java;Swing;Jemmy;Recorder;Automation;Testing;RPA;G4</PackageTags>
+		<PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+		<PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
+		<PackageProjectUrl>https://github.com/g4-api/swing-driver-server</PackageProjectUrl>
+		<RepositoryUrl>https://github.com/g4-api/swing-driver-server</RepositoryUrl>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+		<TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);AddProjectAssemblies</TargetsForTfmSpecificBuildOutput>
+
+		<!-- A missing comment on an internal member is no fault of the package. -->
+		<NoWarn>$(NoWarn);CS1591</NoWarn>
 	</PropertyGroup>
 
 	<ItemGroup>
@@ -10,7 +28,33 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\Swing.DriverServer.Domain\Swing.DriverServer.Domain.csproj" />
+		<!-- Named here as well as in the domain, because the package does not list the domain as a dependency. -->
+		<PackageReference Include="G4.Xpath.Swing" Version="2026.12.29.16" />
 	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Swing.DriverServer.Domain\Swing.DriverServer.Domain.csproj" PrivateAssets="all" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Include="README.md" Pack="true" PackagePath="/" />
+		<None Include="..\..\LICENSE" Pack="true" PackagePath="licenses/" />
+		<None Include="build\G4.Swing.Agents.targets" Pack="true" PackagePath="buildTransitive/" />
+
+		<!-- The jars run on every system. The runtime that attaches does not, so it stays out. -->
+		<None Include="..\..\artifacts\agent\*.*" Pack="true" PackagePath="agent/" Visible="false" />
+	</ItemGroup>
+
+	<!-- Puts the assemblies of the referenced projects into the package. -->
+	<Target Name="AddProjectAssemblies" DependsOnTargets="ResolveReferences">
+		<ItemGroup>
+			<BuildOutputInPackage Include="@(ReferenceCopyLocalPaths->WithMetadataValue('ReferenceSourceTarget', 'ProjectReference'))" />
+		</ItemGroup>
+	</Target>
+
+	<!-- Stops a package without the agent, which only fails later on the computer of the user. -->
+	<Target Name="TestAgent" BeforeTargets="GenerateNuspec">
+		<Error Condition="!Exists('..\..\artifacts\agent\swing-agent.jar')" Text="Run scripts\Build-SwingAgent.ps1 first." />
+	</Target>
 
 </Project>

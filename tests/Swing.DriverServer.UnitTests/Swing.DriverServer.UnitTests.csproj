@@ -13,6 +13,7 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\src\Swing.DriverServer.Agents\Swing.DriverServer.Agents.csproj" />
+		<ProjectReference Include="..\..\src\Swing.DriverServer.Domain\Swing.DriverServer.Domain.csproj" />
 		<ProjectReference Include="..\..\src\Swing.DriverServer\Swing.DriverServer.csproj" />
 	</ItemGroup>
 

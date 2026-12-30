@@ -2,10 +2,12 @@ package g4.swing.engine;
 
 import java.awt.Component;
 import java.awt.Point;
+import java.awt.Window;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * The methods the driver can call.
@@ -20,12 +22,29 @@ final class Commands {
     private final ItemActions items;
     private final MenuActions menus;
 
-    Commands(ComponentRegistry registry) {
+    private final Recorder recorder;
+
+    /**
+     * Creates the methods of one connection.
+     *
+     * @param registry the references of the controls
+     * @param receiver takes the recorded steps. It must not wait
+     */
+    Commands(ComponentRegistry registry, Consumer<Map<String, Object>> receiver) {
         this.registry = registry;
         actions = new ComponentActions(registry);
         input = new InputActions(registry);
         items = new ItemActions(registry);
         menus = new MenuActions(registry);
+        recorder = new Recorder(new ComponentReader(registry), receiver);
+    }
+
+    /** Ends what belongs to the connection. Called when the driver is gone, so nobody waits for it. */
+    void close() {
+        // Without this check a connection that only asked for a ping starts the toolkit.
+        if (EventThread.isStarted()) {
+            EventThread.post(recorder::stop);
+        }
     }
 
     Object invoke(Map<String, Object> request) throws Exception {
@@ -122,7 +141,36 @@ final class Commands {
                     getNumber(parameters, "wait"), timeout);
 
                 return null;
+            case "describe":
+                boolean isFocused = Boolean.TRUE.equals(parameters.get("focused"));
+                Point point = parameters.get("x") == null
+                    ? null
+                    : new Point(getNumber(parameters, "x"), getNumber(parameters, "y"));
+
+                // While a window is getting the focus Java names no control for a moment. A place needs no wait.
+                return Wait.until(() -> EventThread.call(() -> reader.describe(point, isFocused), timeout),
+                    isFocused ? Wait.FOCUS_WAIT : 0);
+            case "record":
+                boolean isRecording = Boolean.TRUE.equals(parameters.get("enabled"));
+
+                return EventThread.call(() -> {
+                    if (isRecording) {
+                        recorder.start();
+                    } else {
+                        recorder.stop();
+                    }
+
+                    return null;
+                }, timeout);
             case "call":
+                // A window has no method that closes it the way its button does, so this one is ours.
+                if ("close".equals(parameters.get("member")) && getList(parameters, "arguments").isEmpty()
+                    && registry.resolve(getText(parameters, "ref", true)) instanceof Window) {
+                    actions.close(getText(parameters, "ref", true), timeout);
+
+                    return null;
+                }
+
                 return invokeMember(getText(parameters, "ref", true), component -> Members.call(component,
                     getText(parameters, "member", true), getList(parameters, "arguments")), timeout);
             case "get":

@@ -12,10 +12,13 @@ import java.lang.reflect.Method;
 import java.net.InetAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 
 /**
  * The connection to one driver: one JSON object per line, in both directions.
@@ -24,14 +27,23 @@ import java.util.concurrent.Executors;
  * thread; a request that waits for a busy application does not block the ones after it.</p>
  */
 final class Channel {
+    /** So many messages wait for the driver at most. A driver that does not read must not fill the memory. */
+    private static final int MAXIMUM_MESSAGES = 10000;
+
     private final Commands commands;
+
+    /**
+     * The answers and the recorded steps that wait to be sent. One thread sends them, so the application never waits for
+     * the driver, and a step always arrives before the answer to the request that ended it.
+     */
+    private final BlockingQueue<Map<String, Object>> messages = new LinkedBlockingQueue<>(MAXIMUM_MESSAGES);
     private final int port;
     private final String token;
 
-    Channel(int port, String token, Commands commands) {
+    Channel(int port, String token, ComponentRegistry registry) {
         this.port = port;
         this.token = token;
-        this.commands = commands;
+        commands = new Commands(registry, i -> messages.offer(Collections.singletonMap("event", i)));
     }
 
     /** Serves requests until the driver closes the connection. */
@@ -54,13 +66,26 @@ final class Channel {
 
             // The token proves to the driver that this is the application it asked for.
             write(writer, hello);
+            workers.execute(() -> sendMessages(writer));
 
             for (String line = reader.readLine(); line != null; line = reader.readLine()) {
                 String request = line;
-                workers.execute(() -> answer(writer, request));
+                workers.execute(() -> answer(request));
             }
         } finally {
+            commands.close();
             workers.shutdownNow();
+        }
+    }
+
+    // Sends the messages in their order. A message with an event has no id, so the driver takes it for no answer.
+    private void sendMessages(Writer writer) {
+        try {
+            while (true) {
+                write(writer, messages.take());
+            }
+        } catch (InterruptedException | IOException e) {
+            // The connection ended.
         }
     }
 
@@ -104,7 +129,7 @@ final class Channel {
     }
 
     // Answers one request. Every failure becomes an answer too, so the driver never waits in vain.
-    private void answer(Writer writer, String line) {
+    private void answer(String line) {
         Map<String, Object> response = new LinkedHashMap<>();
 
         try {
@@ -119,9 +144,9 @@ final class Channel {
         }
 
         try {
-            write(writer, response);
-        } catch (IOException e) {
-            // The driver closed the connection while the work ran; the read loop ends the channel.
+            messages.put(response);
+        } catch (InterruptedException e) {
+            // The driver closed the connection while the work ran, so nobody waits for the answer.
         }
     }
 
@@ -134,13 +159,9 @@ final class Channel {
         return error;
     }
 
-    /** Workers share the writer, so a line is written as a whole. */
+    // Writes one message on one line.
     private static void write(Writer writer, Map<String, Object> message) throws IOException {
-        String line = Json.write(message) + "\n";
-
-        synchronized (writer) {
-            writer.write(line);
-            writer.flush();
-        }
+        writer.write(Json.write(message) + "\n");
+        writer.flush();
     }
 }

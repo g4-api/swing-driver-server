@@ -30,11 +30,19 @@ internal sealed class SimulatorSession : IAsyncDisposable
 
     #region *** Constructors ***
     // Keeps the session that StartAsync created.
-    private SimulatorSession(HttpClient client, string route)
+    private SimulatorSession(HttpClient client, string route, int processId)
     {
         _client = client;
+        ProcessId = processId;
         _route = route;
     }
+    #endregion
+
+    #region *** Properties   ***
+    /// <summary>
+    /// Gets the process of the simulator.
+    /// </summary>
+    public int ProcessId { get; }
     #endregion
 
     #region *** Methods      ***
@@ -95,7 +103,8 @@ internal sealed class SimulatorSession : IAsyncDisposable
 
         return new SimulatorSession(
             client,
-            $"/session/{created.GetProperty("sessionId").GetString()}"
+            $"/session/{created.GetProperty("sessionId").GetString()}",
+            created.GetProperty("capabilities").GetProperty("swing:application").GetProperty("processId").GetInt32()
         );
     }
 
@@ -186,6 +195,133 @@ internal sealed class SimulatorSession : IAsyncDisposable
     public async Task<string> GetTextAsync(string element)
     {
         return (await GetAsync($"/element/{element}/text")).GetString();
+    }
+
+    /// <summary>
+    /// Reads the position of a slider or a similar control.
+    /// </summary>
+    /// <param name="xpath">The expression.</param>
+    /// <returns>The position.</returns>
+    public async Task<string> GetValueAsync(string xpath)
+    {
+        return await GetAttributeAsync(await FindAsync(xpath), "value");
+    }
+
+    /// <summary>
+    /// Clicks a control once with the left button, with the events that a person causes.
+    /// </summary>
+    /// <param name="xpath">The expression.</param>
+    /// <returns>A task that completes with the click.</returns>
+    public Task InvokeMouseAsync(string xpath)
+    {
+        return InvokeMouseAsync(xpath, button: 0, count: 1);
+    }
+
+    /// <summary>
+    /// Presses a mouse button on a control, with the events that a person causes.
+    /// </summary>
+    /// <param name="xpath">The expression.</param>
+    /// <param name="button">The button: 0 for left and 2 for right.</param>
+    /// <param name="count">The number of clicks.</param>
+    /// <returns>A task that completes with the clicks.</returns>
+    public async Task InvokeMouseAsync(string xpath, int button, int count)
+    {
+        var origin = NewOrigin(await FindAsync(xpath));
+        var move = new
+        {
+            type = "pointerMove",
+            origin,
+            x = 0,
+            y = 0
+        };
+        var press = new
+        {
+            type = "pointerDown",
+            button
+        };
+        var release = new
+        {
+            type = "pointerUp",
+            button
+        };
+        List<object> actions = [move];
+
+        // Press again for every further click, because Java counts the presses.
+        for (var i = 0; i < count; i++)
+        {
+            actions.Add(press);
+            actions.Add(release);
+        }
+
+        await SendPointerAsync([.. actions]);
+    }
+
+    /// <summary>
+    /// Types into the control that has the focus.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>A task that completes with the last key.</returns>
+    public Task SendTextAsync(string text)
+    {
+        var actions = text.SelectMany(i => new object[]
+        {
+            new
+            {
+                type = "keyDown",
+                value = i.ToString()
+            },
+            new
+            {
+                type = "keyUp",
+                value = i.ToString()
+            }
+        });
+
+        return SendKeyActionsAsync([.. actions]);
+    }
+
+    /// <summary>
+    /// Presses the control key together with another one.
+    /// </summary>
+    /// <param name="key">The other key.</param>
+    /// <returns>A task that completes with the keys.</returns>
+    public Task SendShortcutAsync(string key)
+    {
+        return SendKeyActionsAsync(
+            new
+            {
+                type = "keyDown",
+                value = "\uE009"
+            },
+            new
+            {
+                type = "keyDown",
+                value = key
+            },
+            new
+            {
+                type = "keyUp",
+                value = key
+            },
+            new
+            {
+                type = "keyUp",
+                value = "\uE009"
+            }
+        );
+    }
+
+    // Plays the actions of one keyboard.
+    private Task<JsonElement> SendKeyActionsAsync(params object[] actions)
+    {
+        var source = new
+        {
+            type = "key",
+            id = "keyboard",
+            actions
+        };
+
+        return SendRequestAsync("/actions", new { actions = new[] { source } });
     }
 
     /// <summary>
