@@ -4,6 +4,7 @@ import java.awt.Component;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import javax.swing.JTable;
@@ -117,6 +118,11 @@ final class TableItems {
         }
 
         @Override
+        int getIndex() {
+            return row;
+        }
+
+        @Override
         String getType() {
             return "Row";
         }
@@ -200,6 +206,11 @@ final class TableItems {
         }
 
         @Override
+        int getIndex() {
+            return column;
+        }
+
+        @Override
         String getType() {
             return "Cell";
         }
@@ -214,6 +225,26 @@ final class TableItems {
             Component renderer = table.prepareRenderer(table.getCellRenderer(row, column), row, column);
 
             return Items.getText(renderer, table.getValueAt(row, column));
+        }
+
+        /**
+         * The way from the table to this cell. A row is named by a text that no other row has in the same column, so
+         * the locator still finds the record after sorting.
+         */
+        String getLocator() {
+            Map<String, String> where = getRowTexts(table, row, -1);
+            String condition = "@index='" + row + "'";
+
+            for (Map.Entry<String, String> entry : where.entrySet()) {
+                condition = "Cell[@column=" + Locators.quote(entry.getKey()) + " and @text="
+                    + Locators.quote(entry.getValue()) + "]";
+            }
+
+            String header = getColumnText(table, column);
+            boolean isNamed = Locators.isUsable(header) && isOnlyColumn(table, header);
+
+            return "/Row[" + condition + "]/Cell["
+                + (isNamed ? "@column=" + Locators.quote(header) : "@index='" + column + "'") + "]";
         }
 
         @Override
@@ -262,6 +293,11 @@ final class TableItems {
         }
 
         @Override
+        int getIndex() {
+            return column;
+        }
+
+        @Override
         String getType() {
             return "Column";
         }
@@ -306,6 +342,46 @@ final class TableItems {
 
             return bounds;
         }
+    }
+
+    /**
+     * The header and the text of the first column that tells the row apart, or nothing when no column does. A large
+     * table is not searched, because the user waits meanwhile.
+     *
+     * @param excluded the column that must not be used, because its text is about to change, or -1
+     */
+    static Map<String, String> getRowTexts(JTable table, int row, int excluded) {
+        for (int column = 0; column < table.getColumnCount() && !isPartial(table); column++) {
+            String header = getColumnText(table, column);
+            String text = column == excluded ? null : new Cell(table, row, column).getText();
+
+            if (!Locators.isUsable(text) || !Locators.isUsable(header) || !isOnlyColumn(table, header)) {
+                continue;
+            }
+
+            int count = 0;
+
+            for (int i = 0; i < table.getRowCount() && count < 2; i++) {
+                count += text.equals(new Cell(table, i, column).getText()) ? 1 : 0;
+            }
+
+            if (count == 1) {
+                return Collections.singletonMap(header, text);
+            }
+        }
+
+        return Collections.emptyMap();
+    }
+
+    // Tells whether the header names one column only.
+    static boolean isOnlyColumn(JTable table, String header) {
+        int count = 0;
+
+        for (int i = 0; i < table.getColumnCount(); i++) {
+            count += header.equals(getColumnText(table, i)) ? 1 : 0;
+        }
+
+        return count == 1;
     }
 
     /** The header text of a column in the order the user sees. */

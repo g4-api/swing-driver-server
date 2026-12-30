@@ -173,7 +173,11 @@ final class InputActions {
             } else {
                 Component component = registry.resolve(origin);
                 Point point = ComponentActions.prepareClick(component, Items.resolve(component, origin));
-                target = ComponentTree.getWindow(component);
+
+                // An open menu can have a window of its own, while its item still belongs to the window of the menu.
+                target = component.isShowing() && !(component instanceof Window)
+                    ? SwingUtilities.getWindowAncestor(component)
+                    : ComponentTree.getWindow(component);
                 targetLocation = getScreenLocation(target);
                 point = SwingUtilities.convertPoint(component, point, target);
                 position = new Point(targetLocation.x + point.x + offset.x, targetLocation.y + point.y + offset.y);

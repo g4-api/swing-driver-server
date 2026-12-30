@@ -12,10 +12,13 @@ import java.lang.reflect.Method;
 import java.net.InetAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 
 /**
  * The connection to one driver: one JSON object per line, in both directions.
@@ -24,14 +27,20 @@ import java.util.concurrent.Executors;
  * thread; a request that waits for a busy application does not block the ones after it.</p>
  */
 final class Channel {
+    /** So many steps wait for the driver at most. A driver that does not read must not fill the memory. */
+    private static final int MAXIMUM_EVENTS = 10000;
+
     private final Commands commands;
+
+    /** The recorded steps that wait to be sent, so the application never waits for the driver. */
+    private final BlockingQueue<Map<String, Object>> events = new LinkedBlockingQueue<>(MAXIMUM_EVENTS);
     private final int port;
     private final String token;
 
-    Channel(int port, String token, Commands commands) {
+    Channel(int port, String token, ComponentRegistry registry) {
         this.port = port;
         this.token = token;
-        this.commands = commands;
+        commands = new Commands(registry, events::offer);
     }
 
     /** Serves requests until the driver closes the connection. */
@@ -54,13 +63,26 @@ final class Channel {
 
             // The token proves to the driver that this is the application it asked for.
             write(writer, hello);
+            workers.execute(() -> sendEvents(writer));
 
             for (String line = reader.readLine(); line != null; line = reader.readLine()) {
                 String request = line;
                 workers.execute(() -> answer(writer, request));
             }
         } finally {
+            commands.close();
             workers.shutdownNow();
+        }
+    }
+
+    // Sends the recorded steps in their order. A message with an event has no id, so it is no answer.
+    private void sendEvents(Writer writer) {
+        try {
+            while (true) {
+                write(writer, Collections.singletonMap("event", events.take()));
+            }
+        } catch (InterruptedException | IOException e) {
+            // The connection ended.
         }
     }
 

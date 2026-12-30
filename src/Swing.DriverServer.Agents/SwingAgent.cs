@@ -77,6 +77,11 @@ internal sealed class SwingAgent : ISwingAgent
     }
     #endregion
 
+    #region *** Events       ***
+    /// <inheritdoc />
+    public event EventHandler<SwingStepEventArgs> StepRecorded;
+    #endregion
+
     #region *** Properties   ***
     /// <inheritdoc />
     public string Architecture { get; }
@@ -251,6 +256,14 @@ internal sealed class SwingAgent : ISwingAgent
     {
         var hasId = response.TryGetProperty("id", out var idElement)
             && idElement.ValueKind == JsonValueKind.Number;
+
+        // A recorded step is no answer, so it goes to whoever listens.
+        if (!hasId && response.TryGetProperty("event", out var step))
+        {
+            StepRecorded?.Invoke(this, new SwingStepEventArgs(step.Deserialize<SwingStepModel>(JsonOptions)));
+
+            return;
+        }
 
         // Ignore answers that nobody waits for, such as one that came after its timeout.
         if (!hasId || !_pending.TryGetValue(idElement.GetInt64(), out var completion))

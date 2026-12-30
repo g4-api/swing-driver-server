@@ -19,6 +19,7 @@ import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTree;
+import javax.swing.SpinnerNumberModel;
 import javax.swing.text.JTextComponent;
 
 /**
@@ -62,6 +63,7 @@ final class Members {
         READABLE.put(JComponent.class, Arrays.asList("toolTipText", "visible", "enabled"));
 
         WRITABLE.put(JSlider.class, Arrays.asList("value"));
+        WRITABLE.put(JSpinner.class, Arrays.asList("value"));
         WRITABLE.put(JScrollBar.class, Arrays.asList("value"));
         WRITABLE.put(JSplitPane.class, Arrays.asList("dividerLocation"));
         WRITABLE.put(JTextComponent.class, Arrays.asList("caretPosition"));
@@ -101,7 +103,43 @@ final class Members {
     static void set(Component component, String name, Object value) throws Exception {
         assertAllowed(WRITABLE, component, name);
         ComponentTree.assertInteractable(component);
+
+        if (component instanceof JSpinner) {
+            setSpinner((JSpinner) component, value);
+
+            return;
+        }
+
         invoke(component, "set" + Character.toUpperCase(name.charAt(0)) + name.substring(1), Arrays.asList(value));
+    }
+
+    // A spinner takes any object and fails later with a wrong one, so give it the type it holds now.
+    private static void setSpinner(JSpinner spinner, Object value) {
+        Object current = spinner.getValue();
+        Object converted = null;
+
+        if (value instanceof Long && current instanceof Integer) {
+            converted = Math.toIntExact((Long) value);
+        } else if (value instanceof Long && current instanceof Long) {
+            converted = value;
+        } else if (value instanceof Long && current instanceof Double) {
+            converted = ((Long) value).doubleValue();
+        }
+
+        // The model does not check the limits, but the user cannot pass them.
+        boolean isOutside = converted != null && spinner.getModel() instanceof SpinnerNumberModel
+            && isOutside((SpinnerNumberModel) spinner.getModel(), ((Number) converted).doubleValue());
+
+        if (converted == null || isOutside) {
+            throw new EngineException(EngineException.INVALID, "The spinner does not take the value '" + value + "'.");
+        }
+
+        spinner.setValue(converted);
+    }
+
+    private static boolean isOutside(SpinnerNumberModel model, double value) {
+        return model.getMinimum() instanceof Number && value < ((Number) model.getMinimum()).doubleValue()
+            || model.getMaximum() instanceof Number && value > ((Number) model.getMaximum()).doubleValue();
     }
 
     // Refuses everything that is not on the list for the type of the control.

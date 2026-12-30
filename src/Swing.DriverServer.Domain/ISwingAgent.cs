@@ -9,6 +9,14 @@ namespace Swing.DriverServer.Domain;
 /// </summary>
 public interface ISwingAgent : IDisposable
 {
+    #region *** Events       ***
+    /// <summary>
+    /// Occurs for every recorded step, in the order the user did them. Raised on the thread that reads the
+    /// connection, so a handler must return quickly and must not wait for an answer of this agent.
+    /// </summary>
+    event EventHandler<SwingStepEventArgs> StepRecorded;
+    #endregion
+
     #region *** Properties   ***
     /// <summary>
     /// Gets the architecture of the JVM, such as <c>amd64</c> or <c>x86</c>.

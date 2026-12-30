@@ -28,6 +28,12 @@ final class Items {
     private Items() {
     }
 
+    /** Tells whether the control paints items. */
+    static boolean isOwner(Component component) {
+        return component instanceof JTable || component instanceof JTableHeader || component instanceof JTree
+            || component instanceof JList || component instanceof JComboBox || component instanceof JTabbedPane;
+    }
+
     /** The items directly below a control. */
     static List<? extends Item> getItems(Component owner) {
         if (owner instanceof JTable) {

@@ -132,6 +132,12 @@ public static class SwingAgentMethods
     public const string PlayInput = "actions";
 
     /// <summary>
+    /// Starts or stops the recording of what the user does. Takes <c>enabled</c>. The steps arrive as
+    /// <see cref="ISwingAgent.StepRecorded"/>.
+    /// </summary>
+    public const string Record = "record";
+
+    /// <summary>
     /// Releases the keys and buttons that are still pressed. Takes <c>real</c>.
     /// </summary>
     public const string ReleaseInput = "release";

@@ -55,6 +55,21 @@ final class ComponentReader {
             : read(item, registry.getReference(component), getPath(component));
     }
 
+    /** Reads a control or its item with the controls around it, from the window down. */
+    List<Object> readChain(Component component, Item item) {
+        List<Object> nodes = new ArrayList<>();
+
+        for (Component i = component; i != null; i = ComponentTree.getParent(i)) {
+            nodes.add(0, read(i, getPath(i)));
+        }
+
+        if (item != null) {
+            nodes.add(read(item, registry.getReference(component), getPath(component)));
+        }
+
+        return nodes;
+    }
+
     /** Reads the deepest control or item at a place of the screen, or returns null when there is none. */
     Map<String, Object> readElementAt(Point point, String windowReference) {
         Window preferred = windowReference == null
@@ -233,7 +248,7 @@ final class ComponentReader {
         put(node, "name", component.getName());
         put(node, "text", getText(component));
         put(node, "label", getLabel(component));
-        put(node, "tooltip", component instanceof JComponent ? ((JComponent) component).getToolTipText() : null);
+        put(node, "tooltip", getTooltip(component));
         node.put("enabled", component.isEnabled());
         node.put("focused", component == KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner());
 
@@ -264,7 +279,7 @@ final class ComponentReader {
     }
 
     /** The path from the window to the control, for example {@code /JFrame[0]/JRootPane[0]/JButton[2]}. */
-    private static String getPath(Component component) {
+    static String getPath(Component component) {
         Component parent = ComponentTree.getParent(component);
         String type = getType(component);
         List<? extends Component> siblings = parent == null
@@ -303,12 +318,17 @@ final class ComponentReader {
     }
 
     /** The text of the label that belongs to a field through {@code setLabelFor}. */
-    private static String getLabel(Component component) {
+    static String getLabel(Component component) {
         Object label = component instanceof JComponent
             ? ((JComponent) component).getClientProperty("labeledBy")
             : null;
 
         return label instanceof JLabel ? ((JLabel) label).getText() : null;
+    }
+
+    /** The text that appears when the mouse rests on the control. */
+    static String getTooltip(Component component) {
+        return component instanceof JComponent ? ((JComponent) component).getToolTipText() : null;
     }
 
     /** The position of a slider and similar controls. */

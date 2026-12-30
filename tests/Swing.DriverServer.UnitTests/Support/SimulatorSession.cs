@@ -24,15 +24,19 @@ internal sealed class SimulatorSession : IAsyncDisposable
     // Calls the server. Owned by the test class.
     private readonly HttpClient _client;
 
+    // The process of the simulator.
+    private readonly int _processId;
+
     // The route of the session.
     private readonly string _route;
     #endregion
 
     #region *** Constructors ***
     // Keeps the session that StartAsync created.
-    private SimulatorSession(HttpClient client, string route)
+    private SimulatorSession(HttpClient client, string route, int processId)
     {
         _client = client;
+        _processId = processId;
         _route = route;
     }
     #endregion
@@ -95,7 +99,8 @@ internal sealed class SimulatorSession : IAsyncDisposable
 
         return new SimulatorSession(
             client,
-            $"/session/{created.GetProperty("sessionId").GetString()}"
+            $"/session/{created.GetProperty("sessionId").GetString()}",
+            created.GetProperty("capabilities").GetProperty("swing:application").GetProperty("processId").GetInt32()
         );
     }
 
@@ -186,6 +191,85 @@ internal sealed class SimulatorSession : IAsyncDisposable
     public async Task<string> GetTextAsync(string element)
     {
         return (await GetAsync($"/element/{element}/text")).GetString();
+    }
+
+    /// <summary>
+    /// Reads the process of the simulator.
+    /// </summary>
+    /// <returns>The identifier.</returns>
+    public Task<int> GetProcessIdAsync()
+    {
+        return Task.FromResult(_processId);
+    }
+
+    /// <summary>
+    /// Reads the position of a slider or a similar control.
+    /// </summary>
+    /// <param name="xpath">The expression.</param>
+    /// <returns>The position.</returns>
+    public async Task<string> GetValueAsync(string xpath)
+    {
+        return await GetAttributeAsync(await FindAsync(xpath), "value");
+    }
+
+    /// <summary>
+    /// Presses a mouse button on a control, with the events that a person causes.
+    /// </summary>
+    /// <param name="xpath">The expression.</param>
+    /// <param name="button">The button: 0 for left and 2 for right.</param>
+    /// <param name="count">The number of clicks.</param>
+    /// <returns>A task that completes with the clicks.</returns>
+    public async Task InvokeMouseAsync(string xpath, int button = 0, int count = 1)
+    {
+        var origin = NewOrigin(await FindAsync(xpath));
+        List<object> actions = [new { type = "pointerMove", origin, x = 0, y = 0 }];
+
+        for (var i = 0; i < count; i++)
+        {
+            actions.Add(new { type = "pointerDown", button });
+            actions.Add(new { type = "pointerUp", button });
+        }
+
+        await SendPointerAsync([.. actions]);
+    }
+
+    /// <summary>
+    /// Types into the control that has the focus.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>A task that completes with the last key.</returns>
+    public Task SendTextAsync(string text)
+    {
+        var actions = text.SelectMany(i => new object[]
+        {
+            new { type = "keyDown", value = i.ToString() },
+            new { type = "keyUp", value = i.ToString() }
+        });
+
+        return SendKeyActionsAsync([.. actions]);
+    }
+
+    /// <summary>
+    /// Presses the control key together with another one.
+    /// </summary>
+    /// <param name="key">The other key.</param>
+    /// <returns>A task that completes with the keys.</returns>
+    public Task SendShortcutAsync(string key)
+    {
+        return SendKeyActionsAsync(
+            new { type = "keyDown", value = "\uE009" },
+            new { type = "keyDown", value = key },
+            new { type = "keyUp", value = key },
+            new { type = "keyUp", value = "\uE009" }
+        );
+    }
+
+    // Plays the actions of one keyboard.
+    private Task SendKeyActionsAsync(params object[] actions)
+    {
+        var source = new { type = "key", id = "keyboard", actions };
+
+        return SendRequestAsync("/actions", new { actions = new[] { source } });
     }
 
     /// <summary>
