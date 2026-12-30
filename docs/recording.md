@@ -13,6 +13,7 @@ route for it. The G4 Swing recorder uses it, and any .NET program can, through t
 | Writes into a password field | `SendKeys` | `text` is `***`, `isRedacted` |
 | Chooses from a menu, or uses its shortcut | `SelectSwingMenu` | `path`, `isContextMenu` |
 | Edits a cell | `SetSwingCell` | `column`, `where` or `row`, `value` |
+| Edits a cell with a password field | `SetSwingCell` | The same, but `value` is `***`, and `isRedacted` |
 | Moves a slider, a spinner or a divider | `SetSwingProperty` | `name`, `value` |
 | Opens or closes a folder of a tree with its handle or a key | `InvokeSwingMethod` | `method`, `arguments` |
 | Chooses files | `SelectSwingFiles` | `paths` |

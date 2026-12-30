@@ -552,6 +552,34 @@ public class SwingRecorderTests
         AssertSteps(await recorder.StopAsync(), "InvokeClick //JButton[@name='save']");
     }
 
+    [TestMethod(DisplayName = "Verify that a password in a table cell never leaves the application, whether the cell shows or hides it.")]
+    #region *** Data Set ***
+    [DataRow("8-x64")]
+    [DataRow("8-x86")]
+    [DataRow("11-x64")]
+    [DataRow("17-x64")]
+    [DataRow("21-x64")]
+    [DataRow("25-x64")]
+    #endregion
+    public async Task PasswordCellTest(string version)
+    {
+        // Arrange: open the test application and record it.
+        using var fixture = await FixtureProcess.StartAsync(JavaTestEnvironment.GetJavaPath(version));
+        await using var recorder = await StepRecorder.StartAsync(fixture.ProcessId);
+
+        // Act: write a password into both cells.
+        await fixture.SendAsync(command: "passwords", answer: "done passwords");
+
+        // Assert: both edits are steps, and no part of any step holds the password.
+        var steps = await recorder.StopAsync();
+        AssertSteps(
+            steps,
+            "SetSwingCell //JTable[@name='accounts'] {\"column\":\"Shown\",\"where\":{\"User\":\"anna\"},\"value\":\"***\",\"isRedacted\":true}",
+            "SetSwingCell //JTable[@name='accounts'] {\"column\":\"Hidden\",\"where\":{\"User\":\"anna\"},\"value\":\"***\",\"isRedacted\":true}"
+        );
+        Assert.DoesNotContain("do-not-read", JsonSerializer.Serialize(steps));
+    }
+
     // Compares every step, so a missing one fails as well as one that is recorded twice.
     private static void AssertSteps(IEnumerable<SwingStepModel> steps, params string[] expected)
     {
