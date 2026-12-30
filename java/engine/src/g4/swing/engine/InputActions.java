@@ -63,6 +63,9 @@ final class InputActions {
 
     /** The control that the last click gave the keys to, or null when the click does not decide where they go. */
     private Component typingTarget;
+
+    /** The field that was clicked before the current one. A late request can give the focus back to it. */
+    private Component previousTarget;
     private Robot robot;
 
     InputActions(ComponentRegistry registry) {
@@ -231,6 +234,7 @@ final class InputActions {
             ComponentTree.assertNotBlocked(window);
             Component clicked = SwingUtilities.getDeepestComponentAt(source, position.x - sourceLocation.x,
                 position.y - sourceLocation.y);
+            previousTarget = typingTarget == clicked ? previousTarget : typingTarget;
             typingTarget = takesKeys(clicked) ? clicked : null;
 
             return null;
@@ -349,13 +353,26 @@ final class InputActions {
             return;
         }
 
-        Component owner = Wait.until(() -> EventThread.call(() -> hasFocus(target) ? target : null, timeout),
-            FOCUS_WAIT);
+        if (waitForFocus(target, timeout)) {
+            return;
+        }
 
-        // The application moved the focus on purpose, for example to the next field. Its choice counts from now on.
-        if (owner == null) {
+        // Ask once more when Java served the click before this one last. An application that checks a field and sends
+        // the user back to it does so again, and then its choice counts.
+        Component previous = previousTarget;
+        previousTarget = null;
+        boolean isAsked = previous != null && EventThread.call(() -> hasFocus(previous)
+            && target.requestFocusInWindow(), timeout);
+
+        // Otherwise the application moved the focus on purpose, for example to the next field.
+        if (!isAsked || !waitForFocus(target, timeout)) {
             typingTarget = null;
         }
+    }
+
+    // Tells whether a control gets the focus in time.
+    private static boolean waitForFocus(Component target, long timeout) throws Exception {
+        return Wait.until(() -> EventThread.call(() -> hasFocus(target) ? target : null, timeout), FOCUS_WAIT) != null;
     }
 
     // The editor of a cell is inside its table. A window in the background only remembers who gets the focus next.
