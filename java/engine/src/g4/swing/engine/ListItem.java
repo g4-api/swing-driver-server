@@ -81,6 +81,11 @@ final class ListItem extends Item {
     }
 
     @Override
+    int getIndex() {
+        return index;
+    }
+
+    @Override
     String getType() {
         return owner instanceof JTabbedPane ? "Tab" : "Item";
     }

@@ -243,3 +243,43 @@ jobs:
         name: packages-${{ matrix.runtime }}
         path: artifacts/packages/*
         if-no-files-found: error
+
+    # Step to pack the agent for other .NET programs. Its content is the same on every system, so one system packs it
+    - name: Pack NuGet Package
+      if: ${{ matrix.runtime == 'linux-x64' }}
+      shell: pwsh
+      env:
+        buildVersion: ${{ inputs.version || '0.0.0.0' }}
+      run: >-
+        dotnet pack src/Swing.DriverServer.Agents/Swing.DriverServer.Agents.csproj
+        --configuration ${{ env.buildConfiguration }}
+        -p:Version=$env:buildVersion
+        --output artifacts/nuget
+
+    # Step to use the package from a project of its own, because a missing file only shows there
+    - name: Test NuGet Package
+      if: ${{ matrix.runtime == 'linux-x64' }}
+      shell: pwsh
+      env:
+        buildVersion: ${{ inputs.version || '0.0.0.0' }}
+      run: |
+        $PSNativeCommandUseErrorActionPreference = $true
+        $path = Join-Path $env:RUNNER_TEMP 'package-test'
+        $source = (Resolve-Path artifacts/nuget).Path
+        dotnet new console --output $path --framework net10.0
+        $env:RestoreAdditionalProjectSources = $source
+        dotnet add $path package G4.Swing.Agents --version $env:buildVersion --no-restore
+        @'
+        using Swing.DriverServer.Agents;
+        Console.WriteLine(new SwingAgentSettings().GetAgentPath());
+        '@ | Set-Content -Path (Join-Path $path 'Program.cs')
+        dotnet run --project $path
+
+    # Step to upload the NuGet package
+    - name: Upload NuGet Package
+      if: ${{ matrix.runtime == 'linux-x64' }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: nuget-package
+        path: artifacts/nuget/*.nupkg
+        if-no-files-found: error

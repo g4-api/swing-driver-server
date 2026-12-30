@@ -1,18 +1,22 @@
 package g4.swing.fixture;
 
 import java.awt.FlowLayout;
+import java.awt.Rectangle;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Semaphore;
+import javax.swing.DefaultCellEditor;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPasswordField;
+import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 
@@ -84,9 +88,36 @@ public final class Main {
             RELEASE.acquireUninterruptibly();
 
             return;
+        } else if (command.equals("passwords")) {
+            editPasswords();
         }
 
         System.out.println("done " + command);
+    }
+
+    // Clicks two cells and writes a password into each. The first cell shows its text, and the second one hides it.
+    private static void editPasswords() {
+        JTable table = new JTable(new Object[][] {{"anna", "old", "old"}}, new Object[] {"User", "Shown", "Hidden"});
+        table.setName("accounts");
+        table.setSize(300, 20);
+        table.getColumnModel().getColumn(2).setCellRenderer((owner, value, isSelected, hasFocus, row, column) ->
+            new JPasswordField(String.valueOf(value)));
+        temporary.getParent().add(table);
+
+        for (int column = 1; column < 3; column++) {
+            table.getColumnModel().getColumn(column).setCellEditor(new DefaultCellEditor(new JPasswordField()));
+            Rectangle bounds = table.getCellRect(0, column, false);
+
+            for (int id : new int[] {MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED}) {
+                table.dispatchEvent(new MouseEvent(table, id, System.currentTimeMillis(), 0, bounds.x + 5,
+                    bounds.y + 5, 1, false, MouseEvent.BUTTON1));
+            }
+
+            table.changeSelection(0, column, false, false);
+            table.editCellAt(0, column);
+            ((JPasswordField) table.getEditorComponent()).setText("do-not-read");
+            table.getCellEditor().stopCellEditing();
+        }
     }
 
     // Creates the window with the controls that the tests use.

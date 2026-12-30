@@ -4,6 +4,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dialog;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.Window;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -111,7 +112,7 @@ final class ComponentTree {
         for (int i = windows.size() - 1; i >= 0; i--) {
             Window window = windows.get(i);
 
-            if (!window.getBounds().contains(point)) {
+            if (!new Rectangle(getScreenLocation(window), window.getSize()).contains(point)) {
                 continue;
             }
 
@@ -125,6 +126,14 @@ final class ComponentTree {
         }
 
         return found;
+    }
+
+    /**
+     * The place of a window on the screen. Linux moves a new window while it opens, and until Java hears of it the
+     * bounds of the window still name the old place, so everything that compares places asks here.
+     */
+    static Point getScreenLocation(Window window) {
+        return window.isShowing() ? window.getLocationOnScreen() : window.getLocation();
     }
 
     // Follows the owners up, because a dialog can open another dialog.

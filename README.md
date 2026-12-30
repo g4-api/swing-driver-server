@@ -192,5 +192,6 @@ GitHub runs all of them on Windows, Linux and macOS, on every push to `developme
 4. [Swing Inspector](docs/inspector.md)
 5. [Swing Simulator](docs/simulator.md)
 6. [Endpoints](docs/endpoints.md)
-7. [Troubleshooting](docs/troubleshooting.md)
-8. [Third-party notices](THIRD-PARTY-NOTICES.md)
+7. [Recording](docs/recording.md)
+8. [Troubleshooting](docs/troubleshooting.md)
+9. [Third-party notices](THIRD-PARTY-NOTICES.md)

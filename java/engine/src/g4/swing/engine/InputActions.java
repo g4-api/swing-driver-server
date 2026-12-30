@@ -16,7 +16,12 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javax.swing.JComponent;
+import javax.swing.JList;
+import javax.swing.JTable;
+import javax.swing.JTree;
 import javax.swing.SwingUtilities;
+import javax.swing.text.JTextComponent;
 
 /**
  * Plays the key, pointer and wheel steps of the actions route. The driver checked every step before, so a request
@@ -34,8 +39,8 @@ final class InputActions {
 
     private static final int WHEEL_LINES = 3;
 
-    /** The longest wait in milliseconds for a window that is just getting the focus. */
-    private static final long FOCUS_WAIT = 1000;
+    /** WebDriver names the keys without a character, such as Tab and Enter, from here on. */
+    private static final char FIRST_SPECIAL_KEY = '\uE000';
 
     private final ComponentRegistry registry;
     private final Set<Integer> pressedButtons = new LinkedHashSet<>();
@@ -52,6 +57,15 @@ final class InputActions {
     private int clickButton;
     private long clickTime;
     private Point clickPosition;
+
+    /** The control that the last click gave the keys to, or null when the click does not decide where they go. */
+    private Component typingTarget;
+
+    /** The field that was clicked before the current one. A late request can give the focus back to it. */
+    private Component previousTarget;
+
+    /** Whether a key was typed since the click. Until then only a window that still opens can take the focus away. */
+    private boolean isTyping;
     private Robot robot;
 
     InputActions(ComponentRegistry registry) {
@@ -73,7 +87,7 @@ final class InputActions {
                 playReal(step, current, timeout);
             } else {
                 play(step, current, timeout);
-                EventThread.waitForEvents(timeout);
+                waitForEvents(timeout);
             }
         }
     }
@@ -173,8 +187,12 @@ final class InputActions {
             } else {
                 Component component = registry.resolve(origin);
                 Point point = ComponentActions.prepareClick(component, Items.resolve(component, origin));
-                target = ComponentTree.getWindow(component);
-                targetLocation = getScreenLocation(target);
+
+                // An open menu can have a window of its own, while its item still belongs to the window of the menu.
+                target = component.isShowing() && !(component instanceof Window)
+                    ? SwingUtilities.getWindowAncestor(component)
+                    : ComponentTree.getWindow(component);
+                targetLocation = ComponentTree.getScreenLocation(target);
                 point = SwingUtilities.convertPoint(component, point, target);
                 position = new Point(targetLocation.x + point.x + offset.x, targetLocation.y + point.y + offset.y);
             }
@@ -186,7 +204,7 @@ final class InputActions {
 
             // Read the place of a window only once. Linux moves a new window while it opens, so a second read can
             // differ from the first, and the click then lands beside the control.
-            Point windowLocation = window == target ? targetLocation : getScreenLocation(window);
+            Point windowLocation = window == target ? targetLocation : ComponentTree.getScreenLocation(window);
 
             if (pressedButtons.isEmpty()) {
                 source = getSource(window, new Point(position.x - windowLocation.x, position.y - windowLocation.y));
@@ -197,11 +215,6 @@ final class InputActions {
 
             return null;
         }, timeout);
-    }
-
-    // Reads the place of a window on the screen, which only a visible window has.
-    private static Point getScreenLocation(Window window) {
-        return window.isShowing() ? window.getLocationOnScreen() : window.getLocation();
     }
 
     /** Lightweight controls get their events from the window, which also adds enter, exit and drag. */
@@ -215,15 +228,27 @@ final class InputActions {
         return component == null ? window : component;
     }
 
+    // Waits for the application. This time is not a pause of the caller, so it does not split a double click.
+    private void waitForEvents(long timeout) throws Exception {
+        long start = System.currentTimeMillis();
+        EventThread.waitForEvents(timeout);
+        clickTime += System.currentTimeMillis() - start;
+    }
+
     // Presses a button and counts quick presses at one place, which makes a double click.
     private void pressButton(int button, long timeout) throws Exception {
+        long now = System.currentTimeMillis();
         EventThread.call(() -> {
             ComponentTree.assertNotBlocked(window);
+            Component clicked = SwingUtilities.getDeepestComponentAt(source, position.x - sourceLocation.x,
+                position.y - sourceLocation.y);
+            previousTarget = typingTarget == clicked ? previousTarget : typingTarget;
+            typingTarget = takesKeys(clicked) ? clicked : null;
+            isTyping = false;
 
             return null;
         }, timeout);
 
-        long now = System.currentTimeMillis();
         boolean isRepeated = button == clickButton && position.equals(clickPosition)
             && now - clickTime <= MULTI_CLICK_TIME;
         clickCount = isRepeated ? clickCount + 1 : 1;
@@ -278,7 +303,7 @@ final class InputActions {
         }, timeout);
         pressedKeys.add(key);
         int modifiers = getModifiers();
-        Component target = findFocusOwner(window, timeout);
+        Component target = findFocusOwner(key, timeout);
 
         if (KeyMap.getModifier(key) != 0) {
             EventThread.post(() -> sendModifier(target, KeyEvent.KEY_PRESSED, key, modifiers));
@@ -294,7 +319,7 @@ final class InputActions {
         }
 
         int modifiers = getModifiers();
-        Component target = findFocusOwner(window, timeout);
+        Component target = findFocusOwner(key, timeout);
 
         if (KeyMap.getModifier(key) != 0) {
             EventThread.post(() -> sendModifier(target, KeyEvent.KEY_RELEASED, key, modifiers));
@@ -310,13 +335,103 @@ final class InputActions {
     }
 
     /**
-     * The control that has the focus inside the window, also while another application has the keyboard. While a window
-     * is getting the focus Java names no control for a moment, and a key that goes to the window instead is lost.
+     * The control that gets a key: the clicked field, or the one with the focus inside the window. That also works while
+     * another application has the keyboard. While a window is getting the focus Java names no control for a moment, and
+     * a key that goes to the window instead is lost.
      */
-    private static Component findFocusOwner(Window window, long timeout) throws Exception {
-        Component owner = Wait.until(() -> EventThread.call(window::getMostRecentFocusOwner, timeout), FOCUS_WAIT);
+    private Component findFocusOwner(char key, long timeout) throws Exception {
+        Component clicked = findTypingTarget(key, timeout);
+
+        if (clicked != null) {
+            return clicked;
+        }
+
+        Component owner = Wait.until(() -> EventThread.call(window::getMostRecentFocusOwner, timeout), Wait.FOCUS_WAIT);
 
         return owner == null ? window : owner;
+    }
+
+    /**
+     * The clicked field, or null when the focus decides. While a window is still opening, Java can first give the focus
+     * to its first field or to the field of an earlier click, and the keys of a password would land there.
+     */
+    private Component findTypingTarget(char key, long timeout) throws Exception {
+        Component target = typingTarget;
+
+        // Tab, Enter and the other special keys can move the focus themselves, so the click decides nothing after them.
+        if (key >= FIRST_SPECIAL_KEY) {
+            typingTarget = null;
+        }
+
+        if (target == null) {
+            return null;
+        }
+
+        Component owner = waitForFocus(target, timeout);
+
+        // Ask once more when the opening window or the click before this one was served last. An application that checks
+        // a field and sends the user back to it does so again, and then its choice counts.
+        if (owner == null && EventThread.call(() -> isTakenBack(target), timeout)) {
+            previousTarget = null;
+            EventThread.call(target::requestFocusInWindow, timeout);
+            owner = waitForFocus(target, timeout);
+        }
+
+        // Without any control that has the focus the click decides, because the key reaches the field anyway.
+        if (owner == null && EventThread.call(() -> getFocusOwner(window) == null && target.isShowing(), timeout)) {
+            owner = target;
+        }
+
+        // Otherwise the application moved the focus on purpose, for example to the next field.
+        if (owner == null) {
+            typingTarget = null;
+        }
+
+        isTyping = true;
+
+        return owner;
+    }
+
+    // Tells whether the focus went where only a late request sends it, and not where the application wants it.
+    private boolean isTakenBack(Component target) {
+        Component owner = getFocusOwner(window);
+        boolean isPrevious = owner != null && previousTarget != null
+            && SwingUtilities.isDescendingFrom(owner, previousTarget);
+
+        return target.isShowing() && (!isTyping || isPrevious);
+    }
+
+    // Waits until a control or its editor has the focus, and returns the one that has it.
+    private static Component waitForFocus(Component target, long timeout) throws Exception {
+        return Wait.until(() -> EventThread.call(() -> getFocusInside(target), timeout), Wait.FOCUS_WAIT);
+    }
+
+    // The editor of a cell is inside its table, and it takes the keys then.
+    private static Component getFocusInside(Component target) {
+        Window targetWindow = ComponentTree.getWindow(target);
+
+        if (targetWindow == null || !target.isShowing()) {
+            return null;
+        }
+
+        Component owner = getFocusOwner(targetWindow);
+
+        return owner != null && SwingUtilities.isDescendingFrom(owner, target) ? owner : null;
+    }
+
+    // A window in the background only remembers who gets the focus next.
+    private static Component getFocusOwner(Window window) {
+        return window.isFocused() ? window.getFocusOwner() : window.getMostRecentFocusOwner();
+    }
+
+    // Tells whether a click moves the focus here. A button also takes it, but then often hands it on.
+    private static boolean takesKeys(Component component) {
+        boolean isField = component instanceof JTextComponent || component instanceof JTree
+            || component instanceof JTable || component instanceof JList;
+
+        // The open list of a combo box refuses the focus, and the keys stay with the box.
+        return isField && component.isEnabled() && component.isFocusable()
+            && ((JComponent) component).isRequestFocusEnabled();
     }
 
     // Collects the keys and buttons that are down, because every event carries them.

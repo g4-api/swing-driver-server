@@ -54,7 +54,9 @@ elements anyway, so a normal locator finds them, and the normal routes click and
 2. Only listed properties and methods can be used. Others return `unsupported operation`. The list is in
    `java/engine/src/g4/swing/engine/Members.java`.
 3. `/swing/element/at` looks in the current window. Add `"window"` with a window handle to look in another one.
-4. A native Windows file dialog is not a `JFileChooser`, and the driver cannot use it.
+4. The property `value` of a `JSpinner` takes whole numbers inside its limits. Type any other value into it.
+5. The method `close` on a window closes it as its own button does, so the application can still ask a question.
+6. A native Windows file dialog is not a `JFileChooser`, and the driver cannot use it.
 
 ## Keys, mouse and wheel
 

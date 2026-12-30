@@ -35,7 +35,7 @@ public final class Engine {
         try {
             Properties connection = readOnce(new File(connectionFile));
             int port = Integer.parseInt(connection.getProperty("port"));
-            new Channel(port, connection.getProperty("token"), new Commands(REGISTRY)).run();
+            new Channel(port, connection.getProperty("token"), REGISTRY).run();
         } catch (IOException | RuntimeException e) {
             // The driver is gone, or a child process inherited the agent and the file was used before. Both leave
             // the application untouched.
