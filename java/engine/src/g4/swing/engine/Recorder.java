@@ -153,7 +153,15 @@ final class Recorder implements AWTEventListener {
         cleanups.forEach(Recorder::run);
         cleanups.clear();
         watched.clear();
+
+        // Forget what the user began, because the next recording starts at another place.
         press = null;
+        keyPress = null;
+        keyButton = null;
+        cell = null;
+        chooserStep = null;
+        chooserPress = null;
+        contextStep = null;
     }
 
     @Override
@@ -525,10 +533,13 @@ final class Recorder implements AWTEventListener {
             return;
         }
 
-        String before = state.getText(row, column);
-        String after = new TableItems.Cell(table, row, column).getText();
+        // The table still has the editor here. A cell can hide its text, and then only the value tells of a change.
+        boolean isSecret = isSecretEditor(table.getEditorComponent());
+        boolean isSame = isSecret
+            ? Objects.equals(state.getValue(row, column), table.getValueAt(row, column))
+            : Objects.equals(state.getText(row, column), new TableItems.Cell(table, row, column).getText());
 
-        if (Objects.equals(before, after)) {
+        if (isSame) {
             return;
         }
 
@@ -550,8 +561,20 @@ final class Recorder implements AWTEventListener {
             step.value.put("where", where);
         }
 
-        step.value.put("value", value == null ? "" : value.toString());
+        if (isSecret) {
+            step.value.put("value", REDACTED);
+            step.value.put("isRedacted", true);
+        } else {
+            step.value.put("value", value == null ? "" : value.toString());
+        }
+
         send(step);
+    }
+
+    // An editor can be a panel around its field, so look inside it too.
+    private static boolean isSecretEditor(Component editor) {
+        return editor != null && (ComponentReader.isSecret(editor)
+            || ComponentTree.getChildren(editor).stream().anyMatch(Recorder::isSecretEditor));
     }
 
     // The handle of a folder lies beside its node, so compare the folder before and after the event.
@@ -1205,6 +1228,7 @@ final class Recorder implements AWTEventListener {
         private final int row;
         private final int column;
         private final String text;
+        private final Object value;
         private final Map<String, String> where;
 
         // The table opens the editor in the cell that has the selection.
@@ -1214,12 +1238,18 @@ final class Recorder implements AWTEventListener {
             column = table.getColumnModel().getSelectionModel().getLeadSelectionIndex();
             boolean isInside = row >= 0 && column >= 0 && row < table.getRowCount() && column < table.getColumnCount();
             text = isInside ? new TableItems.Cell(table, row, column).getText() : null;
+            value = isInside ? table.getValueAt(row, column) : null;
             where = isInside ? TableItems.getRowTexts(table, row, column) : Collections.emptyMap();
         }
 
         // Another cell than expected has no known text, which counts as a change.
         String getText(int editedRow, int editedColumn) {
             return editedRow == row && editedColumn == column ? text : null;
+        }
+
+        // Only for the comparison. The value of a password cell is never sent.
+        Object getValue(int editedRow, int editedColumn) {
+            return editedRow == row && editedColumn == column ? value : null;
         }
 
         Map<String, String> getWhere(int editedRow, int editedColumn) {
