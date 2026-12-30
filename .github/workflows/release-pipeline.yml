@@ -44,6 +44,49 @@ jobs:
     with:
       version: ${{ needs.new-version.outputs.buildVersion }}
 
+  # Job to publish the agent on NuGet. It runs before the release, so a refused package leaves no half release behind
+  new-package:
+    name: Publish NuGet Package ${{ needs.new-version.outputs.buildVersion }}
+    runs-on: ubuntu-latest
+    needs:
+      - new-version
+      - new-build
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+    # Step to download the package
+    - name: Download NuGet Package
+      uses: actions/download-artifact@v8
+      with:
+        name: nuget-package
+        path: nuget
+
+    # Step to setup the .NET SDK, which pushes the package
+    - name: Setup .NET SDK
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 10.0.x
+
+    # Step to log in. NuGet trades the identity of this workflow for a key that is valid for a short time
+    - name: Log in to NuGet
+      id: login
+      uses: NuGet/login@v1
+      with:
+        user: ${{ vars.NUGET_PUBLIC_USER || 'g4.platforms' }}
+
+    # Step to publish the package
+    - name: Publish to NuGet
+      shell: pwsh
+      env:
+        nugetApiKey: ${{ steps.login.outputs.NUGET_API_KEY }}
+      run: >-
+        dotnet nuget push nuget/*.nupkg
+        --source https://api.nuget.org/v3/index.json
+        --api-key $env:nugetApiKey
+        --skip-duplicate
+
   # Job to create a GitHub release and tag the new version
   new-release:
     name: New GitHub Release Version ${{ needs.new-version.outputs.buildVersion }}
@@ -51,6 +94,7 @@ jobs:
     needs:
       - new-version
       - new-build
+      - new-package
 
     # Set environment variables specific to the release job
     env:

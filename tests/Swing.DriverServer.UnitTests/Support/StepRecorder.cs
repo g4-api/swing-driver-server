@@ -56,7 +56,11 @@ internal sealed class StepRecorder : IAsyncDisposable
         // Attach a second time, so every test also proves that the driver and the recorder can share an application.
         var host = new SwingApplicationHost(JavaTestEnvironment.NewSettings());
         var options = new SwingAttachOptionsModel { ProcessId = processId };
-        var application = await host.ConnectApplicationAsync(options, Timeout, CancellationToken.None);
+        var application = await host.ConnectApplicationAsync(
+            options,
+            Timeout,
+            CancellationToken.None
+        );
         var recorder = new StepRecorder(application);
         await recorder.SetRecordingAsync(isEnabled: true);
 

@@ -1,0 +1,8 @@
+<Project>
+
+	<!-- Copies the agent next to the program, where SwingAgentSettings looks for it. -->
+	<ItemGroup>
+		<None Include="$(MSBuildThisFileDirectory)..\agent\**" LinkBase="agent" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+	</ItemGroup>
+
+</Project>

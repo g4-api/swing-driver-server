@@ -260,7 +260,8 @@ internal sealed class SwingAgent : ISwingAgent
         // A recorded step is no answer, so it goes to whoever listens.
         if (!hasId && response.TryGetProperty("event", out var step))
         {
-            StepRecorded?.Invoke(this, new SwingStepEventArgs(step.Deserialize<SwingStepModel>(JsonOptions)));
+            var model = step.Deserialize<SwingStepModel>(JsonOptions);
+            StepRecorded?.Invoke(this, new SwingStepEventArgs(model));
 
             return;
         }

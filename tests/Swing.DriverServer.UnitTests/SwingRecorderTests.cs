@@ -3,12 +3,14 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Text.Json;
 using System.Threading.Tasks;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 using Swing.DriverServer.Extensions;
+using Swing.DriverServer.Models;
 using Swing.DriverServer.UnitTests.Support;
 
 namespace Swing.DriverServer.UnitTests;
@@ -55,8 +57,12 @@ public class SwingRecorderTests
     public async Task LogonTest(string version)
     {
         // Arrange: open the screen and record it.
-        await using var session = await SimulatorSession.StartAsync(_client, version, screen: "logon");
-        await using var recorder = await StepRecorder.StartAsync(await session.GetProcessIdAsync());
+        await using var session = await SimulatorSession.StartAsync(
+            _client,
+            version,
+            screen: "logon"
+        );
+        await using var recorder = await StepRecorder.StartAsync(session.ProcessId);
 
         // Act: log on the way a person does.
         await session.InvokeMouseAsync("//JTextField[@name='user']");
@@ -76,7 +82,7 @@ public class SwingRecorderTests
             "SendKeys //JPasswordField[@name='password'] {\"text\":\"***\",\"clear\":true,\"isRedacted\":true}",
             "InvokeClick //JButton[@name='logon']"
         );
-        Assert.DoesNotContain("secret", System.Text.Json.JsonSerializer.Serialize(steps));
+        Assert.DoesNotContain("secret", JsonSerializer.Serialize(steps));
     }
 
     [TestMethod(DisplayName = "Verify that buttons, check boxes, lists and values each become one step.")]
@@ -91,8 +97,12 @@ public class SwingRecorderTests
     public async Task FormTest(string version)
     {
         // Arrange: open the screen and record it.
-        await using var session = await SimulatorSession.StartAsync(_client, version, screen: "form");
-        await using var recorder = await StepRecorder.StartAsync(await session.GetProcessIdAsync());
+        await using var session = await SimulatorSession.StartAsync(
+            _client,
+            version,
+            screen: "form"
+        );
+        await using var recorder = await StepRecorder.StartAsync(session.ProcessId);
 
         // Act: replace a text and choose options.
         await session.InvokeMouseAsync("//JTextField[@name='order']");
@@ -105,13 +115,14 @@ public class SwingRecorderTests
         await session.InvokeMouseAsync("//JButton[@name='save']");
 
         // Assert: the values are those at the end, and nothing is recorded twice.
+        var priority = await session.GetValueAsync("//JSlider[@name='priority']");
         var steps = await recorder.StopAsync();
         AssertSteps(
             steps,
             "SendKeys //JTextField[@name='order'] {\"text\":\"10015\",\"clear\":true}",
             "InvokeClick //JCheckBox[@name='express']",
             "InvokeClick //JRadioButton[@name='business']",
-            $"SetSwingProperty //JSlider[@name='priority'] {{\"name\":\"value\",\"value\":{await session.GetValueAsync("//JSlider[@name='priority']")}}}",
+            $"SetSwingProperty //JSlider[@name='priority'] {{\"name\":\"value\",\"value\":{priority}}}",
             "InvokeClick //JButton[@name='save']"
         );
     }
@@ -130,8 +141,12 @@ public class SwingRecorderTests
     public async Task MenuTest(string version)
     {
         // Arrange: open the screen and record it.
-        await using var session = await SimulatorSession.StartAsync(_client, version, screen: "menus");
-        await using var recorder = await StepRecorder.StartAsync(await session.GetProcessIdAsync());
+        await using var session = await SimulatorSession.StartAsync(
+            _client,
+            version,
+            screen: "menus"
+        );
+        await using var recorder = await StepRecorder.StartAsync(session.ProcessId);
 
         // Act: walk through the menu with the mouse.
         await session.InvokeMouseAsync("//JMenu[@text='File']");
@@ -144,7 +159,7 @@ public class SwingRecorderTests
 
         // Act: use the shortcut of another item, and a context menu.
         await session.SendShortcutAsync("s");
-        await session.InvokeMouseAsync("//JLabel[@name='contextArea']", button: 2);
+        await session.InvokeMouseAsync("//JLabel[@name='contextArea']", button: 2, count: 1);
         await session.InvokeMouseAsync("//JMenuItem[@text='Paste']");
         Assert.AreEqual("Context Paste", await session.GetStatusAsync());
 
@@ -169,8 +184,12 @@ public class SwingRecorderTests
     public async Task ItemTest(string version)
     {
         // Arrange: open the screen and record it.
-        await using var session = await SimulatorSession.StartAsync(_client, version, screen: "tables");
-        await using var recorder = await StepRecorder.StartAsync(await session.GetProcessIdAsync());
+        await using var session = await SimulatorSession.StartAsync(
+            _client,
+            version,
+            screen: "tables"
+        );
+        await using var recorder = await StepRecorder.StartAsync(session.ProcessId);
         const string cell = "//JTable[@name='orders']/Row[Cell[@text='1003']]/Cell[@column='Quantity']";
 
         // Act: select a cell, wait longer than a double click takes, and edit it with a double click.
@@ -187,7 +206,6 @@ public class SwingRecorderTests
 
         // Assert: the double click that opened the cell is part of the edit.
         var steps = (await recorder.StopAsync()).Select(StepRecorder.ConvertToText).ToArray();
-        Console.WriteLine(string.Join(Environment.NewLine, steps));
         Assert.HasCount(4, steps);
         Assert.AreEqual(
             "InvokeClick //JTable[@name='orders']/Row[Cell[@column='Order' and @text='1003']]/Cell[@column='Quantity']",
@@ -197,7 +215,10 @@ public class SwingRecorderTests
             "SetSwingCell //JTable[@name='orders'] {\"column\":\"Quantity\",\"where\":{\"Order\":\"1003\"},\"value\":",
             steps[1]
         );
-        Assert.AreEqual("InvokeClick //JTree[@name='navigation']/Node[@text='Test lab']/Node[@text='lists']", steps[2]);
+        Assert.AreEqual(
+            "InvokeClick //JTree[@name='navigation']/Node[@text='Test lab']/Node[@text='lists']",
+            steps[2]
+        );
         Assert.StartsWith("InvokeClick //JList[@name='products']/Item[@text=", steps[3]);
     }
 
@@ -215,8 +236,12 @@ public class SwingRecorderTests
     public async Task ValueTest(string version)
     {
         // Arrange: open the screen and record it.
-        await using var session = await SimulatorSession.StartAsync(_client, version, screen: "form");
-        await using var recorder = await StepRecorder.StartAsync(await session.GetProcessIdAsync());
+        await using var session = await SimulatorSession.StartAsync(
+            _client,
+            version,
+            screen: "form"
+        );
+        await using var recorder = await StepRecorder.StartAsync(session.ProcessId);
 
         // Act: open the list, move three entries down and take that one.
         await session.InvokeMouseAsync("//JComboBox[@name='country']");
@@ -249,19 +274,24 @@ public class SwingRecorderTests
     public async Task MouseTest(string version)
     {
         // Arrange: open the screen and record it.
-        await using var session = await SimulatorSession.StartAsync(_client, version, screen: "mouse");
-        await using var recorder = await StepRecorder.StartAsync(await session.GetProcessIdAsync());
+        await using var session = await SimulatorSession.StartAsync(
+            _client,
+            version,
+            screen: "mouse"
+        );
+        await using var recorder = await StepRecorder.StartAsync(session.ProcessId);
         const string locator = "//*[@name='pad']";
 
         // Act: click once, twice and with the right button.
         await session.InvokeMouseAsync(locator);
         await Task.Delay(millisecondsDelay: 700);
         await session.InvokeMouseAsync(locator, button: 0, count: 2);
-        await session.InvokeMouseAsync(locator, button: 2);
+        await session.InvokeMouseAsync(locator, button: 2, count: 1);
 
         // Act: drag, which no action of a flow repeats yet.
+        var origin = SimulatorSession.NewOrigin(await session.FindAsync(locator));
         await session.SendPointerAsync(
-            new { type = "pointerMove", origin = SimulatorSession.NewOrigin(await session.FindAsync(locator)), x = 0, y = 0 },
+            new { type = "pointerMove", origin, x = 0, y = 0 },
             new { type = "pointerDown", button = 0 },
             new { type = "pointerMove", origin = "pointer", x = 60, y = 0 },
             new { type = "pointerUp", button = 0 }
@@ -287,8 +317,12 @@ public class SwingRecorderTests
     public async Task DialogTest(string version)
     {
         // Arrange: open the screen, record it and create a file.
-        await using var session = await SimulatorSession.StartAsync(_client, version, screen: "dialogs");
-        await using var recorder = await StepRecorder.StartAsync(await session.GetProcessIdAsync());
+        await using var session = await SimulatorSession.StartAsync(
+            _client,
+            version,
+            screen: "dialogs"
+        );
+        await using var recorder = await StepRecorder.StartAsync(session.ProcessId);
         var path = Path.Combine(Path.GetTempPath(), $"swing-{Guid.NewGuid():N}.txt");
         await File.WriteAllTextAsync(path, "x");
 
@@ -308,7 +342,8 @@ public class SwingRecorderTests
 
             // Act: open a window and close it with its own button.
             await session.InvokeMouseAsync("//JButton[@name='modeless']");
-            await session.SendRequestAsync($"/swing/element/{await session.FindAsync("//JDialog[@title='Tools' or @text='Tools']")}/close");
+            var dialog = await session.FindAsync("//JDialog[@text='Tools']");
+            await session.SendRequestAsync($"/swing/element/{dialog}/close");
         }
         finally
         {
@@ -318,7 +353,6 @@ public class SwingRecorderTests
         // Assert: nothing the user did inside the chooser is a step of its own.
         var steps = await recorder.StopAsync();
         var names = steps.Select(i => i.Name).ToArray();
-        Console.WriteLine(string.Join(Environment.NewLine, steps.Select(StepRecorder.ConvertToText)));
         CollectionAssert.AreEqual(
             new[] { "InvokeClick", "InvokeClick", "InvokeClick", "SelectSwingFiles", "InvokeClick", "InvokeSwingMethod" },
             names
@@ -340,8 +374,12 @@ public class SwingRecorderTests
     public async Task KeyTest(string version)
     {
         // Arrange: open the screen and record it.
-        await using var session = await SimulatorSession.StartAsync(_client, version, screen: "trees");
-        await using var recorder = await StepRecorder.StartAsync(await session.GetProcessIdAsync());
+        await using var session = await SimulatorSession.StartAsync(
+            _client,
+            version,
+            screen: "trees"
+        );
+        await using var recorder = await StepRecorder.StartAsync(session.ProcessId);
 
         // Act: choose a folder, open it with the arrow key and go to its first node.
         await session.InvokeMouseAsync("//JTree[@name='plain']//Node[@text='Sales']");
@@ -356,17 +394,25 @@ public class SwingRecorderTests
         var later = await recorder.StopAsync();
 
         // Assert: the steps are complete and nothing came after the end.
-        Console.WriteLine(string.Join(Environment.NewLine, steps));
         Assert.HasCount(steps.Length, later);
         Assert.HasCount(4, steps);
-        Assert.StartsWith("InvokeClick //JTree[@name='plain']/Node[@text='Company']/Node[@text='Sales']", steps[0]);
-        Assert.StartsWith("InvokeSwingMethod //JTree[@name='plain'] {\"method\":\"expandRow\"", steps[1]);
-        Assert.StartsWith("InvokeClick //JTree[@name='plain']/Node[@text='Company']/Node[@text='Sales']/Node[", steps[2]);
+        Assert.StartsWith(
+            "InvokeClick //JTree[@name='plain']/Node[@text='Company']/Node[@text='Sales']",
+            steps[0]
+        );
+        Assert.StartsWith(
+            "InvokeSwingMethod //JTree[@name='plain'] {\"method\":\"expandRow\"",
+            steps[1]
+        );
+        Assert.StartsWith(
+            "InvokeClick //JTree[@name='plain']/Node[@text='Company']/Node[@text='Sales']/Node[",
+            steps[2]
+        );
         Assert.AreEqual("SendKeyboardKey //JTree[@name='plain'] {\"key\":\"Enter\"}", steps[3]);
     }
 
     // Compares every step, so a missing one fails as well as one that is recorded twice.
-    private static void AssertSteps(IEnumerable<Swing.DriverServer.Models.SwingStepModel> steps, params string[] expected)
+    private static void AssertSteps(IEnumerable<SwingStepModel> steps, params string[] expected)
     {
         var actual = steps.Select(StepRecorder.ConvertToText);
 

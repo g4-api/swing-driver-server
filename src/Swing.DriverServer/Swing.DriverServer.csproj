@@ -7,6 +7,7 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\Swing.DriverServer.Agents\Swing.DriverServer.Agents.csproj" />
+		<ProjectReference Include="..\Swing.DriverServer.Domain\Swing.DriverServer.Domain.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>

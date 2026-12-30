@@ -24,9 +24,6 @@ internal sealed class SimulatorSession : IAsyncDisposable
     // Calls the server. Owned by the test class.
     private readonly HttpClient _client;
 
-    // The process of the simulator.
-    private readonly int _processId;
-
     // The route of the session.
     private readonly string _route;
     #endregion
@@ -36,9 +33,16 @@ internal sealed class SimulatorSession : IAsyncDisposable
     private SimulatorSession(HttpClient client, string route, int processId)
     {
         _client = client;
-        _processId = processId;
+        ProcessId = processId;
         _route = route;
     }
+    #endregion
+
+    #region *** Properties   ***
+    /// <summary>
+    /// Gets the process of the simulator.
+    /// </summary>
+    public int ProcessId { get; }
     #endregion
 
     #region *** Methods      ***
@@ -194,15 +198,6 @@ internal sealed class SimulatorSession : IAsyncDisposable
     }
 
     /// <summary>
-    /// Reads the process of the simulator.
-    /// </summary>
-    /// <returns>The identifier.</returns>
-    public Task<int> GetProcessIdAsync()
-    {
-        return Task.FromResult(_processId);
-    }
-
-    /// <summary>
     /// Reads the position of a slider or a similar control.
     /// </summary>
     /// <param name="xpath">The expression.</param>
@@ -213,17 +208,28 @@ internal sealed class SimulatorSession : IAsyncDisposable
     }
 
     /// <summary>
+    /// Clicks a control once with the left button, with the events that a person causes.
+    /// </summary>
+    /// <param name="xpath">The expression.</param>
+    /// <returns>A task that completes with the click.</returns>
+    public Task InvokeMouseAsync(string xpath)
+    {
+        return InvokeMouseAsync(xpath, button: 0, count: 1);
+    }
+
+    /// <summary>
     /// Presses a mouse button on a control, with the events that a person causes.
     /// </summary>
     /// <param name="xpath">The expression.</param>
     /// <param name="button">The button: 0 for left and 2 for right.</param>
     /// <param name="count">The number of clicks.</param>
     /// <returns>A task that completes with the clicks.</returns>
-    public async Task InvokeMouseAsync(string xpath, int button = 0, int count = 1)
+    public async Task InvokeMouseAsync(string xpath, int button, int count)
     {
         var origin = NewOrigin(await FindAsync(xpath));
         List<object> actions = [new { type = "pointerMove", origin, x = 0, y = 0 }];
 
+        // Press again for every further click, because Java counts the presses.
         for (var i = 0; i < count; i++)
         {
             actions.Add(new { type = "pointerDown", button });
